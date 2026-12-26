@@ -82,9 +82,9 @@ Quantshell Praxis does not read or store your sign-ins.
 
 | Part | Tested on | Still to do |
 | --- | --- | --- |
-| Jobs, swarm reviews, restarts | Linux, and earlier previews on a Mac, with scripted agents | Real AI models; this version on a Mac |
+| Jobs, swarm reviews, restarts | Linux and a Mac, with scripted agents | Real AI models |
 | Claude Code, Codex, Grok Build, Mistral Vibe | Linux, the real programs with a test server | Real accounts; a Mac |
-| Sandbox, and the wall around modules | Linux, and earlier previews on a Mac | |
+| Sandbox, and the wall around modules | Linux and a Mac | |
 | Git and GitHub | Real git, and a stand-in for GitHub | A real GitHub account |
 | Screen control | A virtual Linux screen | A Mac |
 | Keychain, folder window, bee over an app | | A Mac |

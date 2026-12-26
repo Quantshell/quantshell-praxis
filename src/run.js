@@ -126,7 +126,7 @@ export class Run extends EventEmitter {
       if (!this.sandbox.works) this.log('note', { text: `Tests ask first, because ${this.sandbox.why}.` });
       await this.work();
     } catch (error) {
-      if (!(error instanceof Stopped)) { this.failure = error; this.log('error', { text: error.message, stack: error.stack }); }
+      if (!(error instanceof Stopped)) { this.failure = error; this.log('error', { text: error.message, stack: error.stack, ...(error.git?.command && { git: error.git }) }); }
       await this.finish(error instanceof Stopped ? 'stopped' : 'failed', error.message);
     } finally {
       clearInterval(this.ticker);
@@ -256,7 +256,7 @@ export class Run extends EventEmitter {
     } catch (error) {
       task.status = 'failed';
       task.error = error.message;
-      if (!(error instanceof Stopped)) this.log('task failed', { task: task.title, text: error.message });
+      if (!(error instanceof Stopped)) this.log('task failed', { task: task.title, text: error.message, ...(error.git?.command && { git: error.git }) });
     }
     this.changed();
   }

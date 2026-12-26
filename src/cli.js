@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, openSync } from 'node:fs';
+import { appendFileSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { App } from './app.js';
@@ -158,16 +158,21 @@ export async function main(argv) {
   return undefined;
 }
 
+const startLog = () => join(stateRoot(), 'start.log');
+
 /** An app has no terminal that shows an error, so macOS shows it in a window. */
 export function showError(text, { platform = process.platform, run = spawnSync } = {}) {
   if (platform !== 'darwin') return;
-  run('/usr/bin/osascript', ['-e', 'on run words', '-e', 'display alert (item 1 of words) message (item 2 of words) as critical', '-e', 'end run', `${NAME} cannot continue`, text], { stdio: 'ignore', timeout: 120_000 });
+  const done = run('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display alert (item 1 of argv) message (item 2 of argv) as critical', '-e', 'end run', `${NAME} cannot continue`, text], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 120_000 });
+  // The log gets what macOS said about the window, not the text of the error.
+  if (done?.status !== 0) try { appendFileSync(startLog(), `The window for an error did not open or was not closed. ${(done?.stderr || done?.error?.message || '').trim()}\n`, { mode: 0o600 }); } catch { /* the folder cannot be written */ }
 }
 
 /** Leave the app that started this program, and go on without it. The next double-click then starts the app again, which shows the page. */
 function goOn(argv) {
   mkdirSync(stateRoot(), { recursive: true, mode: 0o700 });
-  const log = openSync(join(stateRoot(), 'start.log'), 'w', 0o600);
+  writeFileSync(startLog(), '', { mode: 0o600 }); // each start has a new log
+  const log = openSync(startLog(), 'a');
   spawn(process.execPath, [process.argv[1], ...argv], { stdio: ['ignore', log, log], detached: true, env: { ...process.env, QUANTSHELL_PRAXIS_ALONE: '1' } }).unref();
 }
 

@@ -114,10 +114,25 @@ test('started by an app, it runs alone and ends by itself when no page is open a
 test('an app gets a window for an error, and a terminal does not', async () => {
   const { showError } = await import('../src/cli.js');
   const calls = [];
-  const run = (...call) => calls.push(call);
+  const run = (...call) => { calls.push(call); return { status: 1, stderr: 'It failed. (-1)' }; };
+  process.env.QUANTSHELL_PRAXIS_HOME = temp();
   showError('The disk is "full"', { platform: 'linux', run });
   assert.equal(calls.length, 0);
   showError('The disk is "full"', { platform: 'darwin', run });
   assert.equal(calls[0][0], '/usr/bin/osascript');
   assert.equal(calls[0][1].at(-1), 'The disk is "full"');
+  const log = readFileSync(join(process.env.QUANTSHELL_PRAXIS_HOME, 'start.log'), 'utf8');
+  delete process.env.QUANTSHELL_PRAXIS_HOME;
+  assert.match(log, /It failed/, 'a window that fails leaves a trace');
+  assert.doesNotMatch(log, /disk/, 'the text of the error can hold private things, so the log does not get it');
+});
+
+test('macOS can read every window script', { skip: process.platform !== 'darwin' }, () => {
+  const scripts = ['Quantshell Praxis.command', 'src/cli.js', 'src/projects.js', 'src/screen.js'].flatMap((file) => readFileSync(join(root, file), 'utf8').split('\n')
+    .map((line) => [...line.matchAll(/-e'?,? (['`])(.*?)\1/g)].map(([, , code]) => code)).filter((lines) => lines.length).map((lines) => [file, lines]));
+  assert.ok(scripts.length >= 5, `found ${scripts.length}`);
+  for (const [file, lines] of scripts) {
+    const { status, stderr } = spawnSync('/usr/bin/osacompile', ['-o', join(temp(), 'window.scpt'), ...lines.flatMap((line) => ['-e', line])], { encoding: 'utf8' });
+    assert.equal(status, 0, `${file}: ${lines.join(' / ')}\n${stderr}`);
+  }
 });

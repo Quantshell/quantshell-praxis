@@ -20,7 +20,11 @@ export function git(place, args, { ok = [0], input, config = [], env: more = {},
     const child = execFile('git', [...SAFE, ...config.flatMap((item) => ['-c', item]), ...args], { cwd, env, timeout, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       const code = error ? error.code : 0;
       if (ok.includes(code)) done({ code, out: stdout, err: stderr });
-      else fail(new Error(`git ${args[0]} failed: ${(stderr || stdout || error.message).trim()}`));
+      else {
+        const failed = new Error(`git ${args[0]} failed: ${(stderr || stdout || error.message).trim()}`);
+        failed.git = { code, signal: error.signal ?? null, err: stderr.slice(0, 4000), out: stdout.slice(0, 4000) };
+        fail(failed);
+      }
     });
     child.stdin?.on('error', () => {}); // git may end before it has read everything
     if (input !== undefined) child.stdin.end(input);
@@ -51,15 +55,48 @@ export async function uncommitted(root) {
   return (await git(root, ['status', '--porcelain', '--ignore-submodules=all'])).out.split('\n').filter(Boolean).length;
 }
 
+// Each `git worktree` command also reads the records of all other copies. One that another command is still
+// writing makes it fail, so these commands run one at a time in each repository.
+const LONGEST = 10 * 60_000; // a large project takes a while to copy
+const turns = new Map();
+
+/** Run `work` after the work before it with the same key. Work that takes longer than `longest` milliseconds no longer holds up the rest. */
+export function inTurn(key, work, longest = LONGEST + 60_000) {
+  let begin;
+  const begun = new Promise((resolve) => { begin = resolve; });
+  const mine = (turns.get(key) ?? Promise.resolve()).then(() => { begin(); return work(); });
+  let timer;
+  const late = begun.then(() => new Promise((next) => { timer = setTimeout(next, longest); timer.unref(); }));
+  const over = Promise.race([mine.catch(() => {}), late]).then(() => { clearTimeout(timer); if (turns.get(key) === over) turns.delete(key); });
+  turns.set(key, over);
+  return mine;
+}
+
+/** The same repository can be reached through several folders, so its own git folder is the key. */
+async function repository(root) {
+  try { return resolve(root, (await git(root, ['rev-parse', '--git-common-dir'])).out.trim()); } catch { return resolve(root); }
+}
+
+async function worktree(root, commands) {
+  return inTurn(await repository(root), async () => {
+    for (const [args, options] of commands) {
+      try { await git(root, args, { timeout: LONGEST, ...options }); } catch (error) {
+        error.git = { command: args.join(' '), ...error.git }; // for the job's record
+        throw error;
+      }
+    }
+  });
+}
+
 /** Make a separate copy (a git worktree) on a new branch. */
 export async function addCopy(root, path, branch, from) {
-  await git(root, ['worktree', 'add', '--quiet', '-b', branch, path, from]);
+  await worktree(root, [[['worktree', 'add', '--quiet', '-b', branch, path, from]]]);
   return openCopy(path, branch, readFileSync(join(path, '.git'), 'utf8'));
 }
 
 /** Make a separate copy to read, without a branch. */
 export async function addView(root, path, commit) {
-  await git(root, ['worktree', 'add', '--quiet', '--detach', path, commit]);
+  await worktree(root, [[['worktree', 'add', '--quiet', '--detach', path, commit]]]);
   return openCopy(path, null, readFileSync(join(path, '.git'), 'utf8'));
 }
 
@@ -68,9 +105,11 @@ function openCopy(path, branch, pointer) {
 }
 
 export async function removeCopy(root, copy, { branch = false } = {}) {
-  await git(root, ['worktree', 'remove', '--force', copy.path], { ok: [0, 128] });
-  await git(root, ['worktree', 'prune']);
-  if (branch) await git(root, ['branch', '-D', copy.branch], { ok: [0, 1] });
+  await worktree(root, [
+    [['worktree', 'remove', '--force', copy.path], { ok: [0, 128] }],
+    [['worktree', 'prune']],
+    ...(branch ? [[['branch', '-D', copy.branch], { ok: [0, 1] }]] : []), // it reads the records of all copies too
+  ]);
 }
 
 const paths = (copy) => ['--', '.', ...(copy.links ?? []).map((name) => `:(top,exclude)${name}`)];

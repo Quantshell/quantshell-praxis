@@ -1,6 +1,6 @@
 {
   "name": "quantshell-praxis",
-  "version": "0.8.0-preview.15",
+  "version": "0.8.0-preview.17",
   "description": "The swarm manager. A lead agent splits a job, workers build it side by side in their own copies of your project, and you review one result.",
   "license": "Apache-2.0",
   "private": true,

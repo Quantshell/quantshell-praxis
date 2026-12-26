@@ -12,9 +12,15 @@ OWN="$HERE/node-$NODE"
 
 # An app starts this file with --app. It has no terminal, so macOS shows the messages in windows.
 APP=; case " $* " in *" --app "*) APP=1 ;; esac
+# What macOS answers about a window goes to start.log, so that a window that fails leaves a trace.
+keep() { ( umask 077; mkdir -p "$HERE" && cat >> "$HERE/start.log" ); }
+window() { /usr/bin/osascript "$@" 2>&1 >/dev/null | keep; return "${PIPESTATUS[0]}"; }
 say() { # title, text
   echo "$1"; echo "$2"
-  if [ -n "$APP" ]; then /usr/bin/osascript -e 'on run words' -e 'display alert (item 1 of words) message (item 2 of words)' -e 'end run' "$1" "$2" >/dev/null 2>&1; fi
+  if [ -n "$APP" ]; then
+    echo "$1 $2" | keep
+    window -e 'on run argv' -e 'display alert (item 1 of argv) message (item 2 of argv)' -e 'end run' "$1" "$2"
+  fi
 }
 
 # A double-click gives a short PATH, so look in the usual places, and take the first Node that is new enough.
@@ -52,8 +58,8 @@ get_node() {
 node="$(find_node)"
 if [ -z "$node" ]; then
   if [ -n "$APP" ]; then
-    /usr/bin/osascript -e 'on run words' -e 'display dialog (item 1 of words) buttons {"Stop", "Download"} default button "Download" cancel button "Stop"' -e 'end run' \
-      "$NAME needs Node $NEEDS or later, and this Mac does not have it. It can download Node $NODE from nodejs.org now (about 60 MB, 200 MB on disk). It goes in $OWN and changes nothing else." >/dev/null 2>&1 || exit 1
+    window -e 'on run argv' -e 'display dialog (item 1 of argv) buttons {"Stop", "Download"} default button "Download" cancel button "Stop"' -e 'end run' \
+      "$NAME needs Node $NEEDS or later, and this Mac does not have it. It can download Node $NODE from nodejs.org now (about 60 MB, 200 MB on disk). It goes in $OWN and changes nothing else." || exit 1
   else
     echo "$NAME needs Node $NEEDS or later, and this Mac does not have it."
     echo "It can download Node $NODE from nodejs.org now (about 60 MB, 200 MB on disk). It goes in"
