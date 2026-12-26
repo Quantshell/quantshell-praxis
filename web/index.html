@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}}</title>
+<link rel="icon" href="icon.svg">
+<script src="look.js"></script>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<nav id="rail" aria-label="Project and jobs">
+  <span class="brand"><img class="on-light" src="logo-light.svg" alt=""><img class="on-dark" src="logo.svg" alt=""> <span>{{name}}<small>{{what}}</small></span></span>
+  <button id="project" aria-haspopup="true" aria-expanded="false" aria-controls="menu" hidden></button>
+  <button id="more-rail" class="quiet" aria-expanded="false">Menu</button>
+  <div id="places"></div>
+  <div id="jobs"></div>
+  <div id="planned"></div>
+  <div id="later"></div>
+  <div id="allowance" role="group" aria-label="Usage allowance"></div>
+  <button id="leave" class="quiet"></button>
+  <label id="lookas">Look <select><option value="light">Light</option><option value="dark">Dark</option><option value="classic">Classic</option></select></label>
+</nav>
+<div id="menu" class="pop" hidden></div>
+<div id="services" class="pop" hidden></div>
+<div id="desk">
+<header>
+  <div id="title"></div>
+  <label id="viewas">View <select><option value="deep">Hive</option><option value="flat">Hive, flat bees</option><option value="plain">Plain</option></select></label>
+  <button id="stopone" class="danger" hidden>Stop this job</button>
+  <button id="stop" class="danger" hidden title="Stop every agent and command (Command or Ctrl and the full stop key)">Stop all</button>
+  <button id="toggle" aria-expanded="true" aria-controls="helper"></button>
+</header>
+<button id="down" class="main" hidden></button>
+<div id="using" role="alert" hidden></div>
+<p id="banner" role="status" hidden></p>
+<div id="body">
+  <main id="main">
+    <div id="floor"><div id="hive"></div><div id="teams" hidden></div><div id="scene" hidden></div><p id="key" class="key" hidden></p></div>
+    <div id="ended" class="column" hidden></div>
+    <section id="welcome" class="column" hidden>
+      <h1 class="name"><img class="on-light" src="logo-light-large.svg" alt=""><img class="on-dark" src="logo-large.svg" alt="">{{short}}</h1>
+      <p class="lede">{{what}}. Describe a job. Your main agent plans it, workers build the parts side by side, and you approve one result.</p>
+      <div id="doors"></div>
+      <div id="connect"></div>
+      <div id="recent"></div>
+    </section>
+    <section id="home" class="column" hidden>
+      <div id="missed"></div>
+      <div id="unfinished"></div>
+      <div id="firstjob"></div>
+      <div id="mode" class="switch" role="group" aria-label="What to do"></div>
+      <h1 id="ask"></h1>
+      <div id="swarm" hidden></div>
+      <form id="start">
+        <div class="composer">
+          <label for="job" class="hide">The job</label>
+          <textarea id="job" rows="4" required placeholder="Describe the change, and how you will know that it works."></textarea>
+          <ul id="given" aria-label="Files for this job"></ul>
+          <div class="row">
+            <button id="add" type="button" class="quiet">Add pictures or files</button>
+            <input id="files" type="file" multiple hidden>
+            <button id="keep" type="button" class="quiet">Save for later</button>
+            <button id="timed" type="button" class="quiet" aria-expanded="false" aria-controls="when">Schedule</button>
+            <button class="main">Make a plan</button>
+          </div>
+        </div>
+        <div id="follows"></div>
+        <div id="when" class="box" hidden>
+          <div class="row">
+            <label>Run <select id="repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekdays">Monday to Friday</option><option value="weekly">Every week</option></select></label>
+            <label id="ondate">On <input id="date" type="date"></label>
+            <label id="onday" hidden>On <select id="day"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
+            <label>At <input id="time" type="time" value="09:00"></label>
+          </div>
+          <label class="pick"><input id="auto" type="checkbox"> Start its plan without asking me <small>You still accept the result.</small></label>
+          <p class="muted">It runs while {{name}} is open on this project and the computer is awake.</p>
+          <p class="row"><button id="plan-it" type="button" class="main">Schedule this job</button></p>
+        </div>
+        <div id="notes" class="note"></div>
+        <div id="team"></div>
+        <details id="more">
+          <summary>More options</summary>
+          <div id="models"></div>
+          <div class="options">
+            <label class="wide">It is done when <input id="goal" placeholder="For example: the page opens without errors and all tests pass" autocomplete="off" maxlength="2000"><small>Another agent checks this at the end. If it is not true yet, the work goes back, up to three times.</small></label>
+            <label>Workers at the same time <select id="agents"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+            <label>Longest working time <span class="unit"><input id="minutes" type="number" min="1" max="720" step="1"> minutes</span></label>
+            <label>Highest cost <span class="unit">$ <input id="cost" type="number" min="0.1" max="1000" step="any"></span><small>Where the service reports a cost</small></label>
+            <label>Test command <input id="test" placeholder="None found" autocomplete="off" spellcheck="false"></label>
+            <div id="browses"></div>
+            <div id="screens"></div>
+            <div class="wide"><label class="pick"><input id="inherit" type="checkbox"> Use my own skills, hooks and connectors <small>From your settings for the AI programs. Your own rules can allow more than the rules here.</small></label></div>
+          </div>
+        </details>
+        <div id="ideas"></div>
+      </form>
+    </section>
+    <section id="repo" aria-label="Repository" hidden>
+      <div id="repotop"></div>
+      <div id="repotabs" role="tablist"></div>
+      <div id="repobody">
+        <div class="side">
+          <div id="repolist"></div>
+          <form id="commit" hidden>
+            <input id="summary" placeholder="Summary of the changes" aria-label="Summary of the changes" autocomplete="off" maxlength="200">
+            <textarea id="details" rows="2" placeholder="Details, if you want" aria-label="Details"></textarea>
+            <button class="main">Commit</button>
+            <small id="hooks" hidden>This project has git hooks. They do not run here.</small>
+          </form>
+        </div>
+        <div id="repopane"></div>
+      </div>
+      <div id="repowide" hidden></div>
+    </section>
+    <section id="modules" class="column" aria-label="Modules" hidden></section>
+    <section id="help" class="column" aria-label="Help" hidden></section>
+    <section id="knows" class="column" aria-label="What your agents know" hidden></section>
+    <section id="work" hidden>
+      <div id="after"></div>
+      <div id="now" aria-live="off"></div>
+      <div id="asks" aria-live="polite"></div>
+      <div id="result"></div>
+      <div id="crowd"></div>
+      <div id="grid"></div>
+      <div id="lists"></div>
+    </section>
+  </main>
+  <aside id="helper" aria-label="Main agent">
+    <div id="who"></div>
+    <div id="offer"></div>
+    <form id="look" hidden></form>
+    <div id="talk" class="log" tabindex="0" aria-label="What your main agent did"></div>
+    <form id="message">
+      <select id="to" aria-label="Send to"></select>
+      <div class="row"><input id="text" placeholder="Send a message" aria-label="Message" autocomplete="off"><button class="main">Send</button></div>
+    </form>
+  </aside>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "praxis": 1,
+  "id": "loose-ends",
+  "name": "Loose ends",
+  "version": "1.0.0",
+  "description": "Finds things that were left behind in changed files: debug output, notes to fix something later, unfinished merges and skipped tests.",
+  "author": "Quantshell",
+  "license": "Apache-2.0",
+  "run": ["node", "main.js"],
+  "uses": { "files": "read" },
+  "adds": {
+    "tools": ["find"],
+    "check": "check",
+    "reviews": [
+      { "for": "code", "title": "Loose ends", "ask": "What was started and not finished? Look for debug output, disabled code, notes to do something later, and options that nothing uses." }
+    ]
+  }
+}

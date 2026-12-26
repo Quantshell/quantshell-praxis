@@ -1,0 +1,81 @@
+/* Praxis has the amber of its logo. What needs the person is the strongest contrast (--alert), what passed is green
+   (--ok), and what failed is red.
+   All colours of the page, for the light, the dark and the classic look. The drawings of the hive and the floor read them from here too. */
+
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --side: #ffffff; --panel: #ffffff; --raised: #ffffff; --button: #f1f0ed; --press: #e7e6e2; --field: #ffffff; --card: #ffffff; --code: #f3f2ef; --line: #e2e1dd; --edge: #cbc9c3;
+  --text: #1d1d1b; --soft: #5e5d58; --faint: #6a6963; --dot: #a3a19a; --track: #dddcd7; --hover: #1d1d1b0d;
+  --here: #f1f0ed; --over: #f6f5f2;
+  --accent: #a35f00; --accent-strong: #7c4800; --on-accent: #ffffff; --accent-soft: #fbf1e0; --accent-edge: #d3a863; --chosen: #f8e6c6; --on-chosen: #5c3500;
+  --ok: #0d6b53; --ok-soft: #e6f1ec; --low: #a92b22;
+  --amber: #1d1d1b; --amber-soft: #efeeea; --amber-edge: #8b8982; --alert: #1d1d1b; --on-alert: #ffffff;
+  --red: #a92b22; --red-soft: #fbeae7; --on-red: #ffffff;
+  --add: #e2f3ea; --on-add: #0b4b36; --cut: #fbe7e4; --on-cut: #7f1f17;
+  --chip: #fffffff0; --veil: #1d1d1b66; --shadow: #1d1d1b2e; --check-a: #e4e3df; --check-b: #f1f0ed;
+  /* The hive. The last two are light in the 3D drawing, not colours. */
+  --disc: #e9e8e3; --disc-line: #d3d1ca; --frame: #ffffff; --frame-line: #d8d6d0; --wall: #cfcdc6; --wall-light: #ffffff; --wall-empty: #dedcd6; --wall-empty-deep: #dedcd6; --cell: #e9e7e1; --cell-deep: #c9c6be; --seam: #1d1d1b1a;
+  --work: #eba02b; --key-planned: #ddd3bd; --key-read: #c9c6be; --key-filled: #eba02b; --key-capped: #b8935f; --capped: #b8935f; --lid: #e0c79f; --lid-mid: #cfb184; --lid-deep: #b8935f; --planned: #c99a4a; --quiet: #a5a299; --seen: #a5a299; --asks: #4a4945; --bad: #d8493d;
+  --light-top: #ffffff40; --light-low: #1d1d1b14; --wax: 3.7 3.68 3.62; --rim: .72 .715 .7;
+  /* The floor of the plain view: top, side, inner. */
+  --t-floor: #ecebe7; --t-floor-side: #dad8d2; --t-floor-in: #f1f0ed; --t-place: #dedcd6; --t-place-side: #c5c2ba; --t-place-in: #f1f0ed;
+  --t-busy: #f6dcae; --t-busy-side: #d6b06f; --t-busy-in: #e3a23c; --t-asks: #8b8982; --t-asks-side: #66645e; --t-asks-in: #1d1d1b; --t-done: #a9d3c3; --t-done-side: #78ae9b; --t-done-in: #0d6b53;
+}
+
+:root[data-look=dark] {
+  color-scheme: dark;
+  --bg: #161615; --side: #111110; --panel: #1e1e1c; --raised: #272725; --button: #2a2a28; --press: #353532; --field: #121211; --card: #1a1a18; --code: #121211; --line: #2e2d2b; --edge: #484743;
+  --text: #f2f1ed; --soft: #b6b4ad; --faint: #98968f; --dot: #75736c; --track: #3b3a37; --hover: #ffffff12;
+  --here: #2d2d2a; --over: #1e1e1c;
+  --accent: #ffbf3f; --accent-strong: #ffd27a; --on-accent: #1f1500; --accent-soft: #302713; --accent-edge: #7d6330; --chosen: #453615; --on-chosen: #ffe6b3;
+  --ok: #8fd8bf; --ok-soft: #1f2e28; --low: #f69c90;
+  --amber: #f2f1ed; --amber-soft: #2a2a28; --amber-edge: #8a8780; --alert: #f2f1ed; --on-alert: #161615;
+  --red: #f69c90; --red-soft: #34201d; --on-red: #2a0d0a;
+  --add: #1b322a; --on-add: #c8f0e0; --cut: #3b2421; --on-cut: #ffcfc8;
+  --chip: #161615e6; --veil: #000000a6; --shadow: #000000a6; --check-a: #55544f; --check-b: #62615b;
+  --disc: #262623; --disc-line: #3b3a37; --frame: #1b1b19; --frame-line: #3b3a37; --wall: #45443f; --wall-light: #77756d; --wall-empty: #33322f; --wall-empty-deep: #33322f; --cell: #262623; --cell-deep: #131312; --seam: #ffffff14;
+  --work: #f3ad2e; --key-planned: #a88549; --key-read: #7b7971; --key-filled: #f3ad2e; --key-capped: #8d8a80; --capped: #8d8a80; --lid: #a3a096; --lid-mid: #84817a; --lid-deep: #4b4944; --planned: #a88549; --quiet: #7b7971; --seen: #7b7971; --asks: #f2f1ed; --bad: #f69c90;
+  --light-top: #ffffff12; --light-low: #00000061; --wax: .185 .18 .17;
+  --t-floor: #2a2a27; --t-floor-side: #1b1b19; --t-floor-in: #2f2f2c; --t-place: #46453f; --t-place-side: #2a2a27; --t-place-in: #5b5a53;
+  --t-busy: #6b5426; --t-busy-side: #403216; --t-busy-in: #ffbf3f; --t-asks: #8a8780; --t-asks-side: #5b5a53; --t-asks-in: #f2f1ed; --t-done: #37665a; --t-done-side: #20433a; --t-done-in: #8fd8bf;
+}
+
+/* The first colours of Quantshell. Keep them as they are. */
+:root[data-look=classic] {
+  color-scheme: dark;
+  --bg: #0b1218; --side: #080e13; --panel: #101a20; --raised: #18242b; --button: #18242b; --press: #22323a; --field: #0a1116; --card: transparent; --code: #0a1116; --line: #1f2d34; --edge: #34484f;
+  --text: #eef6f4; --soft: #b3c6c6; --faint: #8297a0; --dot: #6d8180; --track: #33464e; --hover: #ffffff12;
+  --here: #18242b; --over: #101a20;
+  --accent: #93f8d5; --accent-strong: #b4ffe5; --on-accent: #071015; --accent-soft: #17342f; --accent-edge: #3a7565; --chosen: #1c4a40; --on-chosen: #d9fff2;
+  --ok: #93f8d5; --ok-soft: #17342f; --low: #ffd98a;
+  --amber: #ffd98a; --amber-soft: #2b2718; --amber-edge: #7d6f4a; --alert: #ffd98a; --on-alert: #071015;
+  --red: #ff9d91; --red-soft: #351f20; --on-red: #2a0d0a;
+  --add: #12342c; --on-add: #c4ffe9; --cut: #3a2223; --on-cut: #ffcdc7;
+  --chip: #0b1218e6; --veil: #05090cb8; --shadow: #000a; --check-a: #5d686d; --check-b: #69757a;
+  --disc: #1b212a; --disc-line: #1f2630; --frame: #0d181e; --frame-line: #2b4049; --wall: #33505a; --wall-light: #5d838c; --wall-empty: #2b444c; --wall-empty-deep: #1a2d34; --cell: #152a31; --cell-deep: #0a1419; --seam: rgb(120 170 178 / .13);
+  --work: #4fc9a4; --key-planned: #7fb9ab; --key-read: #456068; --key-filled: #4fc9a4; --key-capped: #6f9992; --capped: #6f9992; --lid: #7fa39d; --lid-mid: #4d6f70; --lid-deep: #2d474c; --planned: #7fb9ab; --quiet: #5f8087; --seen: #8fb0b6; --asks: #ffd98a; --bad: #ff9d91;
+  --light-top: rgb(190 235 235 / .07); --light-low: rgb(4 9 12 / .38); --wax: .1 .2 .225; --sky: .0032 .0072 .0108; --call: 1 .4 .02;
+  --t-floor: #1d3036; --t-floor-side: #14242a; --t-floor-in: #213840; --t-place: #35525a; --t-place-side: #1e343b; --t-place-in: #4a6a72;
+  --t-busy: #3f6f6d; --t-busy-side: #235049; --t-busy-in: #7fb9ab; --t-asks: #6a6146; --t-asks-side: #3f3a2a; --t-asks-in: #c2ab72; --t-done: #2f6a5c; --t-done-side: #1b4239; --t-done-in: #93f8d5;
+}
+/* It had a few more shades than the other two looks. */
+[data-look=classic] {
+  & ::placeholder { color: #8ba0a0; }
+  & .pop .pill, & #menu button:hover:enabled, & .window button:not(.main, .quiet, .name) { background: #2a3d46; }
+  & meter { background: #26363d; }
+  & .tag:not([data-status='needs you']) span { background: #0b1218d9; }
+  & .over { background: #050a0df0; }
+  & .pop { box-shadow: 0 18px 50px #000b; }
+  & .stand .face { filter: drop-shadow(0 10px 5px #0007); }
+  & .stand:not([data-status]) .name::before, & .stand:is([data-status=idle], [data-status=waiting], [data-status=stopped]) .name::before { background: #7d9291; }
+  & .dots i:not(.on) { background: #3a4d55; }
+  & .log .action:not(:last-child)::before { background: #4a636b; }
+  & .box.asks { border-color: #6d6143; }
+  & .diff .no { color: #7f9594; }
+  & .diff .none { background: #111b21; }
+  & .diff .at { background: #15222a; }
+  & article { background: var(--bg); }
+  & #repolist li:hover { background: #17232b; }
+  & dialog.large::backdrop { background: rgb(0 0 0 / 70%); }
+  & dialog.large img { background: #46525a; }
+}

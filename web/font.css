@@ -1,0 +1,12 @@
+/* The font of every page. To change it, change this file, and the font files' names in src/server.js. */
+@font-face { font-family: 'IBM Plex Sans'; src: url(plex-sans.woff2) format('woff2'); font-weight: 100 700; font-display: block; }
+@font-face { font-family: 'IBM Plex Mono'; src: url(plex-mono-regular.woff2) format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'IBM Plex Mono'; src: url(plex-mono-semibold.woff2) format('woff2'); font-weight: 600; font-display: block; }
+
+:root {
+  --sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --title: var(--sans);
+  --title-weight: 600;
+  --title-spacing: -.015em;
+}

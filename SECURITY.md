@@ -1,0 +1,27 @@
+# Security
+
+Quantshell Praxis runs AI agents and commands on your computer, so we take security problems seriously.
+
+## Report a problem
+
+Please do **not** open a public issue. On GitHub, open the **Security** tab of this repository and press **Report a vulnerability**. Only you and the maintainers can see the report.
+
+Say which version you use, your system, what happens, and how to repeat it. Do not send keys, passwords or private code. This is a small project, so an answer can take some days.
+
+Only the newest version gets repairs.
+
+## What counts
+
+For example, a way for an agent, a module, a web page or a file in a project to:
+
+- write outside its copy of the project, or get past the sandbox without your yes
+- approve something for you, or change a limit
+- read keys, sign-ins or files that it was not given
+- reach the page of Praxis from another website or program
+- change your branch, push or publish without your yes
+
+## Limits that we know
+
+- The sandbox stops commands from writing outside the copy. It also hides common folders with keys and sign-ins, but it does not stop commands from reading your other files.
+- An agent can be misled by text in a project or on a web page. For this reason, you approve the plan, the result and each step that is hard to undo.
+- Screen control finds serious steps by the English names of buttons, so it can miss one. It is off until you turn it on.

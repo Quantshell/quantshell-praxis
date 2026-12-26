@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+// A scripted stand-in for GitHub's program, gh. It answers from FAKE_GH/*.json and writes down each call.
+const { appendFileSync, existsSync, readFileSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const { join } = require('node:path');
+const args = process.argv.slice(2);
+const folder = process.env.FAKE_GH;
+const read = (name) => (existsSync(join(folder, name)) ? readFileSync(join(folder, name), 'utf8') : '[]');
+const what = args.slice(0, 2).join(' ');
+const input = args.includes('--body-file=-') ? readFileSync(0, 'utf8') : undefined;
+appendFileSync(join(folder, 'calls.jsonl'), `${JSON.stringify({ args, input })}\n`);
+if (args[0] === '--version') console.log('gh version 2.0.0');
+else if (what === 'api user') { if (existsSync(join(folder, 'out'))) { console.error('To get started with GitHub CLI, please run: gh auth login'); process.exit(4); } console.log('tester'); }
+else if (what === 'repo view') console.log('{"parent":null,"defaultBranchRef":{"name":"main"}}');
+else if (what === 'pr list') console.log(read('requests.json'));
+else if (what === 'issue list') console.log(read('issues.json'));
+else if (what === 'repo list') console.log(read('repositories.json'));
+else if (what === 'pr create') console.log('https://github.com/tester/shelf/pull/8');
+else if (what === 'repo create') execFileSync('git', ['remote', 'add', 'origin', `https://github.com/tester/${args[2]}.git`]);
+else { console.error(`unknown: ${args.join(' ')}`); process.exit(1); }
