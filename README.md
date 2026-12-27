@@ -1,28 +1,41 @@
 # Quantshell Praxis, the swarm manager
 
-**Give one job to a team of AI agents, and watch them build it.**
+**Send a swarm of AI agents to review your code, then have them fix what they find.**
 
-A lead agent plans the job. Workers build the parts side by side, each in its own copy of your project. The lead puts the parts together, runs your tests, and gives you one result to approve. Praxis runs on your computer, is free and open source, and works with Claude, Codex, Grok, Mistral and NVIDIA's models.
+Many small agents read your changes, a branch or the whole project. Each one works alone and looks from its own angle, such as security, edge cases or missing tests. Praxis puts the same findings together, counts how many agents said each one, and gives every important finding a second look. You choose what to fix, and you approve each fix before it goes into your code.
+
+Praxis runs on your computer, is free and open source, and works with Claude, Codex, Grok, Mistral and NVIDIA's models.
 
 *Status: preview. Not yet run with real AI models; see [what has been tested](#what-has-been-tested).*
 
-![A job in Praxis. Each comb is a branch, each cell is a file, and one agent asks before it runs a command](docs/build.png)
+![A review at work. Each bee is an agent, and each one looks from its own angle](docs/looking.png)
 
 <sub>Pictures: the practice project that comes with Praxis.</sub>
 
-## What it does
+## Review
 
-- **See what every agent does.** Your project is a hive: each comb is a branch, each cell is a file, and each bee is an agent. When a bee moves, that agent did something. Press it to read more. There is a plain view too.
-- **Use all your AI services in one job.** Choose the service and the model for the lead and the workers. Your allowance stays in view at the top of the page.
-- **Stay in charge.** You accept the plan before work starts, and your branch changes only when you press **Merge**. One key stops everything.
-- **Send a swarm.** Up to 500 small agents review your code, a document or a design, each alone and from its own angle. Praxis counts how many found the same thing, and a second agent checks each important finding.
-- **Do your git work in the same place.** Changes, history, branches, pull requests and issues are on one page. Give an open issue to your agents as a job.
-- **Make it yours.** Modules add tools, checks and review angles without a change to Praxis. Each one runs behind a wall, with no network and no access to your home folder.
-- **Go further when you want to.** Agents can use a browser, or one app on your screen that you allow. Run several jobs at once, put jobs on a schedule, and continue them after a restart.
+- **Review what you like:** your uncommitted changes, the last commit, a branch, one file or the whole project. Documents and designs work too.
+- **Independent answers.** No agent sees what the others found, so when several agree, it means something.
+- **A second look.** For each important finding, one more agent opens the place and tries to show that the finding is wrong. You see its answer beside the finding.
+- **Your angles.** Use the ones that come with Praxis, write your own, or add more with a module.
+- **From 1 agent to 500.** A large review splits the project into parts, and works in teams. Eight agents go first, so you see what they used before you start the rest.
+- **Reviewers only read.** They get a copy without files that can hold secrets, and a request to change something is refused.
 
-![The result of a job, ready to review and merge](docs/review.png)
+![The report: each finding, its second look, and how many agents said it](docs/report.png)
 
-![The report of a swarm review: each finding, how many agents said it, and the second look](docs/swarm.png)
+## Fix
+
+Press **Make this a job** under a finding. A lead agent plans the fix, and nothing starts before you accept the plan. Agents make the fix in their own copies of your project, your tests run, and you see every changed line. Your branch changes only when you press **Merge**.
+
+![A finished job, with its tests and changes, ready to merge](docs/fix.png)
+
+## And more
+
+- **See what every agent does.** Your project is a hive: each comb is a branch, each cell is a file, and each bee is an agent. When a bee moves, that agent did something. There is a plain view too.
+- **Use all your AI services together.** Choose a small model for the many reviewers and a stronger one for the report. Your allowance stays in view at the top of the page.
+- **Work with git and GitHub** on one page: changes, history, branches, pull requests and issues. To review a pull request, switch to its branch there and review the branch.
+- **Add modules** with tools, checks and review angles. Each one runs behind a wall, with no network and no access to your home folder.
+- **Build, too.** The same agents can build something new from a description.
 
 The [guide](docs/guide.md) describes each part.
 
@@ -36,9 +49,9 @@ Get the source with `git clone`. Then, in its folder:
 node bin/quantshell-praxis.js --choose
 ```
 
-Your browser opens the start page. Press **Try practice first** for a full tour on a small example project. It needs no account and costs nothing.
+Your browser opens the start page. Press **Try practice first**, choose **Swarm review**, and press **Start the review**. Practice uses a small example project, needs no account and costs nothing.
 
-For a real job, install and sign in to at least one of [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [Grok Build](https://docs.x.ai/build/overview) or [Mistral Vibe](https://github.com/mistralai/mistral-vibe), or use an API key. The [guide](docs/guide.md#use-it) has the steps.
+To review your own code, install and sign in to at least one of [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [Grok Build](https://docs.x.ai/build/overview) or [Mistral Vibe](https://github.com/mistralai/mistral-vibe), or use an API key. The [guide](docs/guide.md#use-it) has the steps.
 
 On a Mac, `git clone` works better than **Download ZIP**, because macOS blocks start files that a browser downloaded.
 
@@ -70,7 +83,7 @@ Quantshell Praxis does not read or store your sign-ins.
 
 ## Safety
 
-- Agents work in copies outside your project folder. Your branch changes only when you press Merge.
+- Reviewers only read. Agents that fix or build work in copies outside your project folder. Your branch changes only when you press Merge.
 - Commands run in a sandbox that blocks writing outside the copy. A server that an agent starts for the browser runs without it, so read the command before you allow it.
 - Claude asks you before it deletes files or pushes. Codex asks before it leaves its sandbox, but it can delete files inside its own copy without a question. For Grok, Mistral and NVIDIA, their own shell is off. Commands go through the sandbox of Quantshell Praxis, and you are asked before one leaves it.
 - **Stop all** (Command or Ctrl and the full stop key, or Ctrl+C in the terminal) stops every agent and command.
@@ -82,7 +95,7 @@ Quantshell Praxis does not read or store your sign-ins.
 
 | Part | Tested on | Still to do |
 | --- | --- | --- |
-| Jobs, swarm reviews, restarts | Linux and a Mac, with scripted agents | Real AI models |
+| Reviews, fixes, building, restarts | Linux and a Mac, with scripted agents | Real AI models |
 | Claude Code, Codex, Grok Build, Mistral Vibe | Linux, the real programs with a test server | Real accounts; a Mac |
 | Sandbox, and the wall around modules | Linux and a Mac | |
 | Git and GitHub | Real git, and a stand-in for GitHub | A real GitHub account |

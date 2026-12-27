@@ -6,11 +6,41 @@ The [README](../README.md) says what Praxis is, how to start it, and what has be
 
 1. Install at least one of these programs and sign in: [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [Grok Build](https://docs.x.ai/build/overview) or [Mistral Vibe](https://github.com/mistralai/mistral-vibe). The start page shows the steps. For NVIDIA's models, see [Use NVIDIA's models](#use-nvidias-models).
 2. Press **Choose a project** and pick a folder. If the folder does not use git, the page offers to set it up.
-3. Describe the job and press **Make a plan**.
+3. Press **Swarm review**, choose what to review, and press **Start the review**.
+
+You can also press **Build something**, describe a job, and press **Make a plan**.
 
 To start from any project in a terminal, run `npm link` once in this folder. Then run `quantshell-praxis` in the project. `quantshell-praxis check` tests the programs and the sandbox.
 
 Agents use your own accounts, so jobs use your allowance or your credit. Start with a small job.
+
+## Review your code
+
+In a swarm review, many small agents look at one thing: your changes, a commit, a branch, a file, a picture, pasted text or the whole project.
+
+- Each agent looks from one angle, such as security or missing tests. It works alone and never sees what the others found.
+- Your main agent then puts the same findings together. Praxis counts from the findings themselves how many agents said each one, and shows where they do not agree. A finding that the main agent leaves out is still shown.
+- The agents only read. They get a copy without files that can hold secrets, and a request to do more is refused.
+- Each important finding then gets a second look: one more agent, which did not make the finding, opens the place and tries to show that it is wrong. It runs on another service if you chose more than one. Its answer stands beside the finding, and nothing is taken away.
+- You choose the agents, at most 500, and the most tokens before it starts. Agents stop at 80% of that limit, so that the report can still be made. An answer that is on its way can go over the limit a little.
+- You choose one model for the many agents, and another for the report and the second looks. At first the many use a small one: `haiku` for Claude and `gpt-6-luna` for Codex. Grok and Mistral use their usual model.
+- With more than 30 agents it is a megaswarm. The project is split into parts, and the agents work in teams with a leader. Eight agents run first. You see what they used, and you decide whether the rest starts. As many run at once as you, your computer and the services allow. You can stop one or all, and continue after a restart. The page has one line for each agent, with those that need you first.
+
+## Fix what the review found
+
+Under a finding, press **Make this a job**. The finding and its place go into the job form, where you can add to it. Then press **Make a plan**. **Save for later** keeps the finding in the list at the left.
+
+A fix starts from your last commit. If you reviewed uncommitted changes, commit them first, so that the agents see them.
+
+## What happens in a fix, or another job
+
+1. The lead reads the project and makes a plan. Nothing starts until you accept it.
+2. Each worker gets one task and its own copy of the project.
+3. The copies are combined one at a time. The lead settles conflicts.
+4. Your tests run, and the lead checks the whole result.
+5. You see every changed line, in one column or side by side. You can also edit a file there, with the old text beside it. Then you merge it, keep it as a branch, ask for a change, or discard it.
+
+You can send a message to an agent while it works. A stopped job can continue later.
 
 ## The hive
 
@@ -44,40 +74,6 @@ A module adds tools for agents, a check of each result, or angles for a swarm re
 - **Save for later** keeps a job in the list at the left until you start it.
 - In a terminal: `quantshell-praxis knows`, then `knows keep ID` or `knows forget ID`.
 
-## Swarm review
-
-In a swarm review, many small agents look at one thing: your changes, a commit, a branch, a file, a picture, pasted text or the whole project.
-
-- Each agent looks from one angle, such as security or missing tests. It works alone and never sees what the others found.
-- Your main agent then puts the same findings together. Praxis counts from the findings themselves how many agents said each one, and shows where they do not agree. A finding that the main agent leaves out is still shown.
-- The agents only read. They get a copy without files that can hold secrets, and a request to do more is refused.
-- Each important finding then gets a second look: one more agent, which did not make the finding, opens the place and tries to show that it is wrong. It runs on another service if you chose more than one. Its answer stands beside the finding, and nothing is taken away.
-- You choose the agents, at most 500, and the most tokens before it starts. Agents stop at 80% of that limit, so that the report can still be made. An answer that is on its way can go over the limit a little.
-- You choose one model for the many agents, and another for the report and the second looks. At first the many use a small one: `haiku` for Claude and `gpt-6-luna` for Codex. Grok and Mistral use their usual model.
-- With more than 30 agents it is a megaswarm. The project is split into parts, and the agents work in teams with a leader. Eight agents run first. You see what they used, and you decide whether the rest starts. As many run at once as you, your computer and the services allow. You can stop one or all, and continue after a restart. The page has one line for each agent, with those that need you first.
-
-You can turn each finding into a job.
-
-### Research, in practice only
-
-In **Practice**, **Swarm review**, press **Practise research with 96 agents**. The agents read 24 saved web pages, each from four angles: what the page reports, what speaks against the idea, how it was measured, and who says it. The pages are made up for practice.
-
-- Each finding must name its page and copy the exact words that show it. Praxis looks for these words in the saved page. If they are not there, it refuses the finding.
-- The report shows the words, title, date and address of each page behind a finding, and where pages do not agree.
-- Praxis checks that the words are in the page. It cannot check that the page is right.
-
-Research on the real web is not in this version.
-
-## What happens in a job
-
-1. The lead reads the project and makes a plan. Nothing starts until you accept it.
-2. Each worker gets one task and its own copy of the project.
-3. The copies are combined one at a time. The lead settles conflicts.
-4. Your tests run, and the lead checks the whole result.
-5. You see every changed line, in one column or side by side. You can also edit a file there, with the old text beside it. Then you merge it, keep it as a branch, ask for a change, or discard it.
-
-You can send a message to an agent while it works. A stopped job can continue later.
-
 ## Models, goals and jobs at a time
 
 - **Models:** under **More options**, choose the model and the effort for your main agent, and for each service that builds. The next job starts with the same choice. For Grok and Mistral you type the name of the model.
@@ -102,6 +98,16 @@ If Praxis closes or the computer restarts, open the project again and press **Co
 The result shows each changed picture, page and recording, with the earlier version beside it. Agents can also show you things that are not files of the project, such as three logos to choose from. Press **Choose this** or **Comment**, add what you want, and press **Change the result**.
 
 An agent can draw in code, for example an SVG or a page, look at it, correct it and look again. This needs the browser tool. Pages from agents run apart from Praxis. They can load only files of the job, and not the internet.
+
+## Research, in practice only
+
+In **Practice**, **Swarm review**, press **Practise research with 96 agents**. The agents read 24 saved web pages, each from four angles: what the page reports, what speaks against the idea, how it was measured, and who says it. The pages are made up for practice.
+
+- Each finding must name its page and copy the exact words that show it. Praxis looks for these words in the saved page. If they are not there, it refuses the finding.
+- The report shows the words, title, date and address of each page behind a finding, and where pages do not agree.
+- Praxis checks that the words are in the page. It cannot check that the page is right.
+
+Research on the real web is not in this version.
 
 ## Tools
 
