@@ -6,9 +6,8 @@ The [README](../README.md) says what Praxis is, how to start it, and what has be
 
 1. Install at least one of these programs and sign in: [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [Grok Build](https://docs.x.ai/build/overview) or [Mistral Vibe](https://github.com/mistralai/mistral-vibe). The start page shows the steps. For NVIDIA's models, see [Use NVIDIA's models](#use-nvidias-models).
 2. Press **Choose a project** and pick a folder. If the folder does not use git, the page offers to set it up.
-3. Press **Swarm review**, choose what to review, and press **Start the review**.
-
-You can also press **Build something**, describe a job, and press **Make a plan**.
+3. Choose what to review, and press **Start the review**.
+4. In the report, tick what you want to settle, and press **Fix**.
 
 To start from any project in a terminal, run `npm link` once in this folder. Then run `quantshell-praxis` in the project. `quantshell-praxis check` tests the programs and the sandbox.
 
@@ -28,13 +27,27 @@ In a swarm review, many small agents look at one thing: your changes, a commit, 
 
 ## Fix what the review found
 
-Under a finding, press **Make this a job**. The finding and its place go into the job form, where you can add to it. Then press **Make a plan**. **Save for later** keeps the finding in the list at the left.
+1. Tick the findings that you want to settle. The important ones and those worth a look are ticked already, except where the second look says that the finding is wrong. You can add a line for the agents, for example what must stay as it is.
+2. Press **Fix**. A lead agent opens each place and plans the repairs, and workers make them. A finding can be wrong. Then the agents change nothing for it, and say why.
+3. Look at the result, and accept it, ask for a change, keep it as a branch, or discard it.
 
-A fix starts from your last commit. If you reviewed uncommitted changes, commit them first, so that the agents see them.
+The report then shows which findings are fixed. **Save for later** keeps a finding in the list at the left.
 
-## What happens in a fix, or another job
+**If you have changes that are not committed,** the agents start from your files as they are now, without files that can hold secrets. The fix comes back as changes in your files, and Praxis commits nothing. If you changed files while the agents worked, Praxis joins your changes with the fix, runs the tests again and asks you once more. If both changed the same place, your files stay as they are.
 
-1. The lead reads the project and makes a plan. Nothing starts until you accept it.
+**If everything is committed,** the fix is merged into your branch as one commit.
+
+A review of pasted text or of a file from outside the project has no **Fix** button. There, **Make this a job** puts a finding into the form for a job.
+
+## Review a pull request
+
+On the **Repository** page, open **Pull requests** and press **Review it**. Praxis switches to the branch of the pull request and fills in the form.
+
+## Give agents another job
+
+Under the review form, press **Give agents a job**, describe the change, and press **Make a plan**.
+
+1. The lead reads the project and makes a plan. Nothing starts until you accept it. A fix starts at once, because you have already chosen the findings.
 2. Each worker gets one task and its own copy of the project.
 3. The copies are combined one at a time. The lead settles conflicts.
 4. Your tests run, and the lead checks the whole result.
@@ -101,7 +114,7 @@ An agent can draw in code, for example an SVG or a page, look at it, correct it 
 
 ## Research, in practice only
 
-In **Practice**, **Swarm review**, press **Practise research with 96 agents**. The agents read 24 saved web pages, each from four angles: what the page reports, what speaks against the idea, how it was measured, and who says it. The pages are made up for practice.
+In **Practice**, press **Practise research with 96 agents**. The agents read 24 saved web pages, each from four angles: what the page reports, what speaks against the idea, how it was measured, and who says it. The pages are made up for practice.
 
 - Each finding must name its page and copy the exact words that show it. Praxis looks for these words in the saved page. If they are not there, it refuses the finding.
 - The report shows the words, title, date and address of each page behind a finding, and where pages do not agree.

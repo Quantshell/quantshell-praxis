@@ -8,7 +8,7 @@ const STRENGTH = { high: 'Main point', medium: 'Also said', low: 'Detail' }; // 
 const LEVEL = { high: 'Important', medium: 'Worth a look', low: 'Small' };
 const number = (n) => n.toLocaleString('en');
 
-export function swarmPage({ h, part, call, send, banner, plural, face, shown, left, when, giveJob, view, time, begun }) {
+export function swarmPage({ h, part, call, send, banner, plural, face, shown, left, when, giveJob, openJob, view, time, begun }) {
   const pick = { subject: 'change', file: '', text: '', upload: null, question: '', set: 'code', chosen: [], own: [], each: 1, parts: 1, atOnce: 4, limit: null, cost: null, services: null, models: { small: {}, strong: {} }, check: true };
   const own = () => pick.own.map(([title]) => title);
   const added = (set) => (view()?.modules?.reviews ?? []).filter((item) => item.for === set).map((item) => [item.title, item.ask, item.from]);
@@ -42,9 +42,11 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
       suits = null;
       if (!practice) call('parts').then((answer) => { suits = answer; draw(); }).catch(() => {});
     }
+    if (wanted) { pick.subject = wanted; wanted = null; }
     // The modules changed, so none of the chosen angles is there now.
     if (pick.chosen.length && !angles().length) pick.chosen = first(pick.set);
-    pick.services ??= options.filter((item) => item.id === view().settings.lead).map((item) => item.id);
+    // A service can become ready after the page opened, so none chosen means the main one.
+    if (!options.some((item) => pick.services?.includes(item.id))) pick.services = options.filter((item) => item.id === view().settings.lead).map((item) => item.id);
     pick.cost ??= view().settings.costLimit;
     const set = (change) => { Object.assign(pick, change); draw(); };
     // Typing must not draw the form again, so the fields that are typed in are not part of its key.
@@ -90,7 +92,7 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
             h('label', {}, 'Most tokens together', h('input', { type: 'number', min: 20000, max: 100000000, step: 'any', value: limit(), oninput: (event) => { pick.limit = Number(event.target.value) || null; } })),
             !practice && h('label', {}, 'Highest cost in $, where it is reported', h('input', { type: 'number', min: 0.1, max: 1000, step: 'any', value: pick.cost, oninput: (event) => { pick.cost = Number(event.target.value) || null; } }))),
           !practice && count > 8 && h('label', { className: 'row' }, 'At the same time', h('select', { onchange: (event) => set({ atOnce: Number(event.target.value) }) }, [4, 8, 16, 32].map((n) => h('option', { selected: n === pick.atOnce }, String(n)))), h('small', {}, 'The others wait. If this computer cannot hold so many, or a service says it is too much, fewer run.')),
-          h('p', { className: 'muted' }, practice ? 'This is practice. The agents follow a script and use no AI, so what they review is fixed. In your own project you choose it.' : `The agents stop at 80% of the limit, so that ${view().agent.name} can still put the findings together. An answer that is on its way can go a little over it. The services do not say what share of your allowance this is.`),
+          h('p', { className: 'muted' }, practice ? 'This is practice. The agents follow a script and use no AI, so you cannot change what they review. In your own project you choose it.' : `The agents stop at 80% of the limit, so that ${view().agent.name} can still put the findings together. An answer that is on its way can go a little over it. The services do not say what share of your allowance this is.`),
           h('p', { className: 'row' }, h('button', { className: 'main large', disabled: !count || count > MOST_AGENTS || (!practice && !pick.services.length) }, count > CROWD ? 'Start the trial' : 'Start the review'), practice && h('button', { type: 'button', className: 'large', onclick: () => send('crowd', {}).then(begun).catch(() => {}) }, 'Practise with 320 agents'), practice && h('button', { type: 'button', className: 'large', onclick: () => send('crowd', { kind: 'research' }).then(begun).catch(() => {}) }, 'Practise research with 96 agents'))));
     });
   }
@@ -146,9 +148,43 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
   const quotes = (item, sources) => h('details', { className: 'sources' }, h('summary', {}, plural(item.sources.length, 'source')),
     h('ul', {}, item.sources.map(({ number: n, quote }) => h('li', {}, h('q', {}, quote), h('p', {}, `${n}. `, ...pageLine(sources[n - 1]))))));
 
+  // ---- From a finding to a fix ---
+
+  const FIXABLE = ['change', 'commit', 'branch', 'file', 'project'];
+  const chosen = new Map(); // review id -> { numbers, note }
+  /** Already chosen: what is important or worth a look, unless the second look says that it does not hold. */
+  function choiceOf(run) {
+    if (!chosen.has(run.id)) chosen.set(run.id, { numbers: new Set(run.report.findings.flatMap((item, i) => (item.level !== 'low' && item.check?.verdict !== 'does not hold' && !stateOf(run, i) ? [i] : []))), note: '' });
+    const choice = chosen.get(run.id);
+    for (const number of choice.numbers) if (stateOf(run, number)) choice.numbers.delete(number);
+    return choice;
+  }
+  /** The newest fix that says something about this finding. */
+  function stateOf(run, number) {
+    const fix = (run.fixes ?? []).find((item) => item.numbers.includes(number) && !['discarded', 'stopped', 'failed'].includes(item.phase));
+    return fix && { id: fix.id, words: fix.phase === 'accepted' ? 'Fixed' : fix.phase === 'kept' ? 'Its fix is on a branch' : 'Agents fix this now', done: fix.phase === 'accepted' };
+  }
+  function fixBar(run, redraw) {
+    const choice = choiceOf(run);
+    const { settings, services, practice, uncommitted } = view();
+    const count = choice.numbers.size;
+    const all = run.report.findings.map((_, i) => i).filter((i) => !stateOf(run, i));
+    const every = all.length > 0 && all.every((i) => choice.numbers.has(i));
+    const lead = services.find((item) => item.id === settings.lead)?.name;
+    const go = () => send('fix', { review: run.id, numbers: [...choice.numbers], note: choice.note }).then(begun).catch(() => {});
+    return [
+      h('div', { className: count ? 'row fixbar stays' : 'row fixbar' }, h('button', { type: 'button', className: 'main large', disabled: !count || (!practice && !lead), onclick: go }, count ? `Fix ${plural(count, 'finding')}` : 'Choose what to fix'),
+        all.length > 1 && h('button', { type: 'button', className: 'quiet', onclick: () => { choice.numbers = new Set(every ? [] : all); redraw(); } }, every ? 'Choose none' : 'Choose all')),
+      !practice && h('label', {}, 'Is there anything that the agents must know?', h('input', { value: choice.note, maxLength: 2000, placeholder: 'You can leave this empty. For example: keep the names as they are.', autocomplete: 'off', oninput: (event) => { choice.note = event.target.value; } })),
+      h('p', { className: 'muted' }, `Agents work in their own copies. You see the fix before it goes into your ${uncommitted && !practice ? 'files, next to the changes that you have not committed' : 'project'}.${practice || !lead ? '' : ` This uses your ${lead} account, for ${settings.minutesPerJob} minutes at most${settings.costLimit ? `, and stops at $${settings.costLimit} if the service reports a cost` : ''}.`}`)];
+  }
+
   function drawReport(root, run) {
     const { report } = run;
-    part(root, report ? [run.id, report, run.phase, view().practice, view().agent.name] : null, () => {
+    const fixes = Boolean(report) && run.phase === 'reviewed' && !report.sources && report.findings.length > 0 && FIXABLE.includes(run.swarm.subject.kind);
+    const redraw = () => drawReport(root, run);
+    const now = view();
+    part(root, report ? [run.id, report, run.phase, now.practice, now.agent.name, run.fixes, fixes && [[...choiceOf(run).numbers], Boolean(now.uncommitted), now.settings.lead, now.settings.minutesPerJob, now.settings.costLimit]] : null, () => {
       if (!report) return null;
       const { verdicts } = report;
       return h('section', { className: 'ask past report' },
@@ -157,14 +193,16 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
         [report.why, report.limited, report.unchecked ? `${plural(report.unchecked, 'important finding')} did not get a second look.` : null].filter(Boolean).map((text) => h('p', { className: 'warn' }, text)),
         report.sources ? h('ul', { className: 'facts' }, h('li', {}, `${plural(report.sources.length, run.practice ? 'made-up page' : 'page')} read`), h('li', {}, `${plural(report.looked, 'agent')} finished`), h('li', { className: 'good' }, 'Each quote is in its page'), report.refused ? h('li', { className: 'warn' }, `${plural(report.refused, 'wrong quote')} refused`) : null)
           : h('ul', { className: 'facts' }, h('li', {}, `${plural(report.looked, 'agent')} finished`), h('li', { className: 'good' }, `${verdicts.ready} ready`), h('li', { className: 'warn' }, `${verdicts.work} needs work`), verdicts.unsure ? h('li', {}, `${verdicts.unsure} unsure`) : null),
-        h('ol', { className: 'findings' }, report.findings.map((item) => h('li', { 'data-level': !report.sources ? item.level : item.level === 'high' ? 'medium' : 'low' },
-          h('div', { className: 'row' }, h('h3', {}, item.title), h('span', { className: 'level' }, (report.sources ? STRENGTH : LEVEL)[item.level])),
+        h('ol', { className: 'findings' }, report.findings.map((item, i) => h('li', { 'data-fixed': stateOf(run, i)?.done ? '' : null, 'data-level': !report.sources ? item.level : item.level === 'high' ? 'medium' : 'low' },
+          h('div', { className: 'row' }, fixes && !stateOf(run, i)?.done ? h('label', { className: 'choose' }, h('input', { type: 'checkbox', checked: choiceOf(run).numbers.has(i), disabled: Boolean(stateOf(run, i)), onchange: (event) => { choiceOf(run).numbers[event.target.checked ? 'add' : 'delete'](i); redraw(); } }), h('h3', {}, item.title)) : h('h3', {}, item.title), h('span', { className: 'level' }, (report.sources ? STRENGTH : LEVEL)[item.level])),
           h('p', {}, item.detail), item.where && !report.sources && h('p', {}, h('code', {}, item.where)),
           item.check && h('p', { className: 'second', 'data-verdict': item.check.verdict }, h('strong', {}, `Second look: ${CHECKED[item.check.verdict].toLowerCase()}`), ` ${item.check.reason}`),
           !item.check && item.level === 'high' && run.phase === 'checking' && h('p', { className: 'second' }, 'Waits for a second look'),
           item.sources ? quotes(item, report.sources) : h('details', {}, h('summary', {}, report.looked <= CROWD && h('span', { className: 'dots', 'aria-hidden': 'true' }, Array.from({ length: report.looked }, (_, i) => h('i', { className: i < item.by.length ? 'on' : '' }))), item.asked ? `${item.by.length} of the ${item.asked.of} agents that looked there said this${item.asked.parts > 1 ? `, in ${item.asked.parts} parts` : ''}` : `${item.by.length} of ${report.looked} agents said this`),
             h('ul', {}, item.said.map((one) => h('li', {}, h('strong', {}, shown(one.agent)), h('p', {}, `${one.title}. ${one.detail}`))))),
-          !view().practice && h('p', { className: 'row' }, h('button', { type: 'button', onclick: () => giveJob(asJob(item)) }, 'Make this a job'), h('button', { type: 'button', className: 'quiet', onclick: (event) => { const button = event.target; send('memory', { do: 'later', text: asJob(item) }).then(() => { button.disabled = true; button.textContent = 'Saved for later'; }).catch(() => {}); } }, 'Save for later'))))),
+          fixes && stateOf(run, i) && h('p', { className: `fixed${stateOf(run, i).done ? ' good' : ''}` }, stateOf(run, i).words, h('button', { type: 'button', className: 'quiet', onclick: () => openJob(stateOf(run, i).id) }, 'See the fix')),
+          !view().practice && h('p', { className: 'row' }, !fixes && h('button', { type: 'button', onclick: () => giveJob(asJob(item)) }, 'Make this a job'), h('button', { type: 'button', className: 'quiet', onclick: (event) => { const button = event.target; send('memory', { do: 'later', text: asJob(item) }).then(() => { button.disabled = true; button.textContent = 'Saved for later'; }).catch(() => {}); } }, 'Save for later'))))),
+        ...(fixes && report.findings.some((_, i) => !stateOf(run, i)) ? fixBar(run, redraw) : []),
         report.splits.length ? h('section', { className: 'splits' }, h('h2', {}, 'Where they do not agree'), report.splits.map((split) => h('div', {}, h('h3', {}, split.question), h('ul', {}, split.sides.map((side) => h('li', {}, h('p', {}, side.view), h('small', {}, report.sources ? plural(side.by.length, 'page') : names(side.by)))))))) : null,
         report.sources && h('details', {}, h('summary', {}, `All ${plural(report.sources.length, 'page')}`), h('ol', { className: 'pages' }, report.sources.map((source) => h('li', {}, ...pageLine(source))))),
         h('p', { className: 'row' }, h('button', { type: 'button', onclick: async (event) => { const button = event.target; await navigator.clipboard.writeText(asText(run)); button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy the report'; }, 1500); } }, 'Copy the report')));
@@ -191,5 +229,9 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
       run.endedAt && buttons()]);
   }
 
-  return { drawForm, drawReport, drawTitle, drawTrial };
+  /** Fill the form from another page, for example with the branch of a pull request. */
+  let wanted = null;
+  const choose = (subject) => { wanted = subject; };
+
+  return { choose, drawForm, drawReport, drawTitle, drawTrial };
 }

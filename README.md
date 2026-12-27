@@ -1,4 +1,4 @@
-# Quantshell Praxis, the swarm manager
+# Quantshell Praxis: code review by swarm
 
 **Send a swarm of AI agents to review your code, then have them fix what they find.**
 
@@ -25,17 +25,19 @@ Praxis runs on your computer, is free and open source, and works with Claude, Co
 
 ## Fix
 
-Press **Make this a job** under a finding. A lead agent plans the fix, and nothing starts before you accept the plan. Agents make the fix in their own copies of your project, your tests run, and you see every changed line. Your branch changes only when you press **Merge**.
+Tick the findings that you want to settle, and press **Fix**. Agents repair them in their own copies of your project, with the smallest change that works. Your tests run, a lead agent checks each finding again, and you see every changed line. Nothing goes into your code before you accept it.
 
-![A finished job, with its tests and changes, ready to merge](docs/fix.png)
+This works for code that you have not committed yet, too: the fix comes back as changes in your files, next to your own, and you decide what to commit.
+
+![A fix for three findings: the tests pass, and every changed line is shown](docs/fix.png)
 
 ## And more
 
 - **See what every agent does.** Your project is a hive: each comb is a branch, each cell is a file, and each bee is an agent. When a bee moves, that agent did something. There is a plain view too.
 - **Use all your AI services together.** Choose a small model for the many reviewers and a stronger one for the report. Your allowance stays in view at the top of the page.
-- **Work with git and GitHub** on one page: changes, history, branches, pull requests and issues. To review a pull request, switch to its branch there and review the branch.
+- **Work with git and GitHub** on one page: changes, history, branches, pull requests and issues. Press **Review it** beside a pull request, and a swarm reads what it changes.
 - **Add modules** with tools, checks and review angles. Each one runs behind a wall, with no network and no access to your home folder.
-- **Build, too.** The same agents can build something new from a description.
+- **Give agents a job.** The same agents can also make a change that you describe.
 
 The [guide](docs/guide.md) describes each part.
 
@@ -49,7 +51,7 @@ Get the source with `git clone`. Then, in its folder:
 node bin/quantshell-praxis.js --choose
 ```
 
-Your browser opens the start page. Press **Try practice first**, choose **Swarm review**, and press **Start the review**. Practice uses a small example project, needs no account and costs nothing.
+Your browser opens the start page. Press **Try practice first**, then **Start the review**. When the report is there, press **Fix**. Practice uses a small example project, needs no account and costs nothing.
 
 To review your own code, install and sign in to at least one of [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [Grok Build](https://docs.x.ai/build/overview) or [Mistral Vibe](https://github.com/mistralai/mistral-vibe), or use an API key. The [guide](docs/guide.md#use-it) has the steps.
 
@@ -83,7 +85,7 @@ Quantshell Praxis does not read or store your sign-ins.
 
 ## Safety
 
-- Reviewers only read. Agents that fix or build work in copies outside your project folder. Your branch changes only when you press Merge.
+- Reviewers only read. Agents that fix or build work in copies outside your project folder. Your project changes only when you accept the result.
 - Commands run in a sandbox that blocks writing outside the copy. A server that an agent starts for the browser runs without it, so read the command before you allow it.
 - Claude asks you before it deletes files or pushes. Codex asks before it leaves its sandbox, but it can delete files inside its own copy without a question. For Grok, Mistral and NVIDIA, their own shell is off. Commands go through the sandbox of Quantshell Praxis, and you are asked before one leaves it.
 - **Stop all** (Command or Ctrl and the full stop key, or Ctrl+C in the terminal) stops every agent and command.

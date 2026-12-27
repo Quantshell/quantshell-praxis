@@ -57,6 +57,7 @@ export async function serve(app, port = 0) {
     },
     schedule: ({ job, when, auto, choices, ...change }) => app.schedule({ ...change, job, when, auto, ...(choices ? { choices: settle(choices) } : {}) }),
     swarm: async (choices) => { await app.freshPractice(); if (choices.subject?.kind === 'sources') throw new Error('Research is only in practice for now.'); app.swarm(choices); },
+    fix: (choices) => { app.fix(choices); },
     here: ({ here }) => { app.here = here === true; },
     halt: ({ id, agent }) => ({ ok: app.job(id).stopAgent(agent) }),
     parts: () => app.suggest(),

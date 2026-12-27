@@ -8,9 +8,10 @@ import {
 import { extname, join, relative, resolve } from 'node:path';
 import { Browser, browserInstalled, startServer } from './browser.js';
 import { findTestCommand, OLD_ROOT, projectState, stateRoot } from './config.js';
+import { putInFiles, snapshot } from './fix.js';
 import { Memory } from './memory.js';
 import {
-  addCopy, author, changes, commitAll, currentBranch, diff, git, head, removeCopy,
+  addCopy, author, changes, commitAll, currentBranch, diff, git, head, removeCopy, uncommitted,
 } from './git.js';
 import { Hub } from './hub.js';
 import { fromCommit, kindOf, share } from './looks.js';
@@ -52,7 +53,7 @@ const AGAIN = (process.env.QUANTSHELL_PRAXIS_WAITS ?? '15,60,240').split(',').ma
 const markOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 export class Run extends EventEmitter {
-  constructor({ project, job, config, lead, workers, practice = false }) {
+  constructor({ project, job, config, lead, workers, practice = false, fix = null }) {
     super();
     this.project = project;
     this.config = config;
@@ -61,6 +62,8 @@ export class Run extends EventEmitter {
       project, job: plain(job).trim(), practice, phase: 'starting', note: null, thinking: config.thinking,
       goal: null, // { text, met, why, tries }: when the person says the job is done
       auto: false, // start the plan without asking, for a scheduled job
+      fix, // { review, items }: the review and the findings that this job repairs
+      loose: false, // it started from files that were not committed, so the result comes back as changes in the files
       earlier: null, // { id, job, text }: the job that this one follows
       startedAt: Date.now(), endedAt: null, activeMs: 0,
       lead, workers, plan: null, agents: [], todos: [], messages: [], asks: [],
@@ -147,7 +150,7 @@ export class Run extends EventEmitter {
     if (!this.state.review) {
       await this.build();
       await this.check();
-      await this.leadReview(prompts.reviewPrompt(this.state.job, this.state.base, this.state.plan.tasks, this.state.tests, this.state.checks));
+      await this.leadReview(prompts.reviewPrompt(this.state.job, this.state.base, this.state.plan.tasks, this.state.tests, this.state.checks, this.state.fix));
     }
     if (!this.state.goal?.why) await this.reachGoal();
     await this.decide();
@@ -156,6 +159,10 @@ export class Run extends EventEmitter {
   async prepare() {
     const { state } = this;
     state.base = await head(this.project);
+    if (state.fix && await uncommitted(this.project)) {
+      state.loose = true;
+      state.base = state.now = await snapshot(this.project, this.folder, 'Your changes that were not committed');
+    }
     state.target = await currentBranch(this.project);
     state.branch = `quantshell/${state.id}`;
     this.log('start', { job: state.job, base: state.base, target: state.target });
@@ -194,11 +201,14 @@ export class Run extends EventEmitter {
     return copy;
   }
 
+  /** The script of a practice fix needs to know what to repair. Real agents read it in the job. */
+  get repairs() { return this.state.practice && this.state.fix ? { title: null, repairs: this.state.fix.items } : undefined; }
+
   async makePlan() {
     let change;
     for (;;) {
       this.phase('planning');
-      const agent = await this.agent('plan', 'lead', prompts.planPrompt(this.state.job, change, this.state.earlier, this.state.goal), this.state.copies.combined, this.state.lead);
+      const agent = await this.agent('plan', 'lead', prompts.planPrompt(this.state.job, change, this.state.earlier, this.state.goal, this.state.fix), this.state.copies.combined, this.state.lead, this.repairs);
       if (!agent.result) throw new Error(agent.error || 'The lead did not make a plan.');
       const plan = agent.result;
       this.phase('plan ready');
@@ -320,7 +330,7 @@ export class Run extends EventEmitter {
   async leadReview(prompt) {
     this.phase('reviewing');
     const { combined } = this.state.copies;
-    const agent = await this.agent('review', 'lead', prompt, combined, this.state.lead);
+    const agent = await this.agent('review', 'lead', prompt, combined, this.state.lead, this.repairs);
     const unfinished = this.state.plan.tasks.filter((task) => task.status === 'failed').map((task) => `Not done: ${task.title} (${task.error}).`);
     this.state.review = {
       summary: agent.result?.summary ?? `The lead did not finish its review. ${agent.error ?? ''}`.trim(),
@@ -365,12 +375,12 @@ export class Run extends EventEmitter {
         const problem = await (merging = merging.catch(() => {}).then(() => this.accept()));
         if (problem?.again) { this.state.note = problem.again; this.log('note', { text: problem.again }); continue; }
         if (problem) { this.state.note = problem; this.log('note', { text: problem }); continue; }
-        await this.finish('accepted', `The result is on ${this.state.target}.`);
+        await this.finish('accepted', this.state.loose ? 'The fix is in your files, next to your own changes. Nothing is committed yet.' : `The result is on ${this.state.target}.`);
       } else if (answer?.choice === 'discard') {
         await this.cleanUp({ branches: true });
         await this.finish('discarded', 'The result was discarded. Your project is unchanged.');
       } else {
-        await this.finish('kept', `The result is on the branch ${this.state.branch}. Your own branch is unchanged.`);
+        await this.finish('kept', `The result is on the branch ${this.state.branch}. Your own branch is unchanged.${this.state.loose ? ' That branch also holds the changes that you had not committed.' : ''}`);
       }
       return;
     }
@@ -456,6 +466,7 @@ export class Run extends EventEmitter {
     const { branch, target, job } = this.state;
     if (!target) return 'Your project is not on a branch, so there is nothing to merge into. You can keep the result as a branch.';
     if (await currentBranch(this.project) !== target) return `Your project is no longer on ${target}. Switch back to it and try again, or keep the result as a branch.`;
+    if (this.state.loose) return this.acceptLoose();
     const again = await this.catchUp();
     if (again) return { again };
     try {
@@ -463,6 +474,33 @@ export class Run extends EventEmitter {
     } catch (error) {
       await git(this.project, ['merge', '--abort'], { ok: [0, 128] });
       return `git could not merge the result, and your files are as they were: ${oneLine(error.message, 300)}`;
+    }
+    await this.cleanUp({ branches: true });
+    return null;
+  }
+
+  /** The person's own changes are not committed, so the fix goes into their files next to them. */
+  async acceptLoose() {
+    const { state } = this;
+    const now = await snapshot(this.project, this.folder, 'Your newest changes', state.now);
+    const same = (await git(this.project, ['diff', '--quiet', '--ignore-submodules=all', state.now, now], { ok: [0, 1] })).code === 0;
+    const result = await head(state.copies.combined);
+    if (!same) {
+      // Join the person's newer files with the fix, and let them look once more.
+      const { combined } = state.copies;
+      const merge = await mergeBranch(combined, now, 'Bring in your newest changes');
+      if (!merge.clean) {
+        await abandonMerge(combined);
+        return `Nothing changed in your files. You changed the same places while this job ran: ${merge.conflicts.join(', ')}. Undo your newest change there and try again, or keep the result as a branch.`;
+      }
+      state.base = state.now = now;
+      await this.check();
+      state.changes = await changes(combined, now);
+      this.phase('your review');
+      return { again: `Nothing changed in your files yet. You changed them while this job ran, and those changes are now part of the result. ${state.tests ? state.tests.passed ? 'The tests pass.' : 'The tests fail.' : 'No tests ran.'} Look at it once more.` };
+    }
+    try { await putInFiles(this.project, this.folder, now, result); } catch (error) {
+      return `The fix could not go into your files, and they are as they were: ${oneLine(error.message, 300)}`;
     }
     await this.cleanUp({ branches: true });
     return null;
@@ -545,7 +583,7 @@ export class Run extends EventEmitter {
         model: small ?? chosen?.model ?? this.config.models[programId] ?? (name === 'lead' && own.service === programId ? own.model : null), effort: chosen?.effort ?? null, inherit: this.config.inherit, bridge: [BRIDGE, ...connection.args],
         key,
         costLeft: Math.max(0.05, this.config.costLimit - this.cost),
-        task: task && { id: task.id, conflicts: task.conflicts, angle: task.angle, files: task.files, findings: task.findings },
+        task: task && { id: task.id, title: task.title, detail: task.detail, repairs: task.repairs, conflicts: task.conflicts, angle: task.angle, files: task.files, findings: task.findings },
         raw: (line) => raw.writableEnded || raw.write(`${redact(line)}\n`),
         ask: (request) => this.permit(request, agent),
         ready, // settles when the program has loaded the Quantshell tools
@@ -1027,10 +1065,10 @@ export function listRuns(project) {
   const dir = join(projectState(project), 'runs');
   return readdirSync(dir).sort().reverse().flatMap((id) => {
     try {
-      const { job, phase, startedAt, practice, branch, kind, interrupted, copies } = JSON.parse(readFileSync(join(dir, id, 'run.json'), 'utf8'));
+      const { job, phase, startedAt, practice, branch, kind, interrupted, copies, fix } = JSON.parse(readFileSync(join(dir, id, 'run.json'), 'utf8'));
       const cut = interrupted || !OVER.includes(phase); // the tool or the computer stopped in the middle
       const parts = kind === 'swarm' ? copies?.view : copies?.combined;
-      return [{ id, job, phase: OVER.includes(phase) ? phase : 'stopped', startedAt, practice, branch, kind, cut: Boolean(cut && parts) }];
+      return [{ id, job, phase: OVER.includes(phase) ? phase : 'stopped', startedAt, practice, branch, kind, cut: Boolean(cut && parts), ...(fix && { fix: { review: fix.review, numbers: fix.items.map((item) => item.number) } }) }];
     } catch { return []; }
   });
 }

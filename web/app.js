@@ -294,13 +294,13 @@ function drawWelcome() {
     const path = h('input', { id: 'path', placeholder: '~/Projects/my-app', autocomplete: 'off', spellcheck: false });
     return [
       h('p', { className: 'row' }, h('button', { className: ready ? 'main large' : 'large', onclick: () => choose() }, 'Choose a project'), h('button', { className: ready ? 'large' : 'main large', onclick: () => send('practice', {}).catch(() => {}) }, 'Try practice first'), h('button', { className: 'large', onclick: () => repo.clone() }, 'Clone from GitHub')),
-      h('p', { className: 'muted' }, 'Practice is free and uses no AI. Scripted agents build something in a small example project.'),
+      h('p', { className: 'muted' }, 'Practice is free and uses no AI. Scripted agents review a small example project and fix what you choose.'),
       chosen?.type && h('form', { className: 'row', onsubmit: (event) => { event.preventDefault(); choose(path.value); } }, h('label', { htmlFor: 'path' }, 'Type the path of your project folder'), path, h('button', {}, 'Open')),
     ];
   });
   if (chosen?.type) $('path')?.focus();
   part($('connect'), [view.services.map(({ id, version, missing, signedIn }) => [id, version, missing, signedIn]), known.length, picked, found, checking && !found], () => view.services.length > 0 && !known.length && [
-    h('h2', {}, 'Connect an AI service for real jobs'),
+    h('h2', {}, 'Connect an AI service for your own code'),
     h('p', { className: 'muted' }, 'One is enough. Choose one that you already have an account for. Agents use your account, and they send the parts of your project that they read to that service.'),
     connectCard(),
   ]);
@@ -361,7 +361,7 @@ function drawRail() {
     return;
   }
   part($('places'), [at, full, view.uncommitted, memory?.waiting.length, view.modules.on, view.version.newer], () => [
-    h('button', { className: 'new', disabled: full, title: full ? `${view.mostJobs} jobs run now, which is the most. Save the next one for later.` : null, 'aria-current': at === 'home' ? 'page' : null, onclick: () => { again = true; if (view.practice) $('job').value = view.job; go(null)(); $('job').focus({ preventScroll: true }); } }, 'New job'),
+    h('button', { className: 'new', disabled: full, title: full ? `${view.mostJobs} jobs run now, which is the most. Wait until one ends.` : null, 'aria-current': at === 'home' ? 'page' : null, onclick: () => { again = true; mode = 'swarm'; if (view.practice) $('job').value = view.job; go(null)(); } }, 'New review'),
     h('button', { 'aria-current': at === 'repo' ? 'page' : null, onclick: go('repo') }, 'Repository', view.uncommitted ? h('small', { title: 'Changed files that are not committed' }, String(view.uncommitted)) : null),
     h('button', { 'aria-current': at === 'knows' ? 'page' : null, onclick: go('knows') }, 'What agents know', memory?.waiting.length ? h('small', { className: 'mark', title: 'Suggestions that wait for you' }, String(memory.waiting.length)) : null),
     h('button', { 'aria-current': at === 'modules' ? 'page' : null, onclick: go('modules') }, 'Modules', view.modules.on ? h('small', { title: 'Modules that are on' }, String(view.modules.on)) : null),
@@ -370,7 +370,7 @@ function drawRail() {
   const open = (id) => () => { again = false; if (id === run?.id) go(null)(); else send('show', { id }).then(go(null)).catch(() => {}); };
   const line = (id, job, word, small = word) => h('li', {}, h('button', { 'data-state': word, 'aria-current': at === 'job' && id === run?.id ? 'page' : null, title: job, onclick: open(id) }, h('span', {}, first(job)), h('small', {}, small)));
   part($('jobs'), [at, run?.id, run?.phase, view.jobs, view.history], () => (run || view.jobs.length || view.history.length) && [
-    h('h2', {}, 'Jobs'),
+    h('h2', {}, 'Reviews and jobs'),
     h('ul', {}, view.jobs.map((item) => line(item.id, item.job, item.asks ? 'Needs you' : 'Working')),
       run?.endedAt && line(run.id, run.job, CLOSED[run.phase]),
       view.history.map((item) => line(item.id, item.job, CLOSED[item.phase], `${item.cut ? 'Not finished' : CLOSED[item.phase]}, ${day(item.startedAt)}`))),
@@ -424,11 +424,9 @@ const IDEAS = [
   ['Improve what exists', 'Make a part clearer, faster or simpler', 'Improve this part: \n\nWhat is wrong with it now: \n\nKeep everything else as it is.'],
   ['Add tests', 'Cover the parts that have none', 'Add tests for the parts of this project that have none. Do not change how the project works.'],
   ['Explain it', 'Write or repair the README', 'Read this project, then improve its README so that a new person can install and use it.'],
-  ['Check it first', 'A swarm review, and nothing changes', null],
 ];
 $('ideas').append(h('h2', {}, 'Or start from'), h('ul', {}, IDEAS.map(([name, what, text]) => h('li', {}, h('button', {
   type: 'button', onclick: () => {
-    if (!text) { mode = 'swarm'; draw(); toTop(); return; }
     if ($('job').value.trim() && !IDEAS.some((idea) => idea[2] === $('job').value)) { $('job').focus(); return; }
     $('job').value = text;
     $('job').focus();
@@ -441,7 +439,12 @@ const SMALL_JOB = IDEAS.find(([name]) => name === 'Explain it')[2];
 let filled = null; // the project that the form was filled for
 const team = { lead: null, workers: [], thinking: { lead: null, workers: {} } };
 let follows = null; // { id, job }: the job that the new one follows
-let mode = 'build'; // or 'swarm'
+/** No service can work yet: which one to sign in to, or how to connect the first. */
+function connectFirst(out, words) {
+  if (out.length) return [h('p', { className: 'warn' }, `${out.map((item) => item.name).join(' and ')} ${out.length === 1 ? 'needs' : 'need'} you to sign in. Run this in a terminal, then check again.`), ...out.map((item) => command(INSTALL[item.id][1])), h('button', { type: 'button', onclick: () => check() }, 'Check again')];
+  return view.services.length ? [h('p', { className: 'warn' }, words), connectCard()] : null;
+}
+let mode = 'swarm'; // a review comes first; 'build' gives a whole job to a team of agents
 function drawHome() {
   const cut = view.history.filter((item) => item.cut && Date.now() - item.startedAt < 7 * 86_400_000).slice(0, 3);
   part($('unfinished'), cut, () => cut.length && h('section', { className: 'box asks' }, h('h2', {}, 'Not finished'), h('p', { className: 'muted' }, `${NAME} closed while agents were at work. What they did is safe, and they can go on from there.`),
@@ -449,13 +452,17 @@ function drawHome() {
   const missed = view.schedule.filter((item) => item.missed);
   part($('missed'), missed, () => missed.length > 0 && h('section', { className: 'box asks' }, h('h2', {}, 'Did not run on time'), h('ul', {}, missed.map((item) => h('li', {}, h('p', {}, first(item.job), h('small', {}, `${moment(item.missed)}. ${item.last?.problem ?? `${NAME} was closed, or the computer was asleep.`}`)),
     h('button', { className: 'main', onclick: () => send('schedule', { do: 'now', id: item.id }).then(() => { again = false; draw(); }).catch(() => {}) }, 'Run it now'), h('button', { className: 'quiet', onclick: () => send('schedule', { do: 'skip', id: item.id }).catch(() => {}) }, 'Skip'))))));
-  const starts = !view.practice && !view.run && !view.history.length && usable().length > 0;
+  const starts = mode === 'build' && !view.practice && !view.run && !view.history.length && usable().length > 0;
   part($('firstjob'), [starts, view.settings.minutesPerJob, view.settings.costLimit, view.settings.lead], () => starts && h('section', { className: 'box' }, h('h2', {}, 'Your first job in this project'),
     h('p', {}, `Begin with something small, to see how ${NAME} works. Your project does not change until you accept the result.`),
     h('p', { className: 'muted' }, `It uses your ${service(view.settings.lead) ?? 'own'} account. It ends by itself after ${view.settings.minutesPerJob} minutes${view.settings.costLimit ? `, or at $${view.settings.costLimit} if the service reports a cost` : ''}.`),
     h('p', { className: 'row' }, h('button', { type: 'button', onclick: () => giveJob(SMALL_JOB) }, 'Improve the README'))));
-  part($('mode'), mode, () => [['build', 'Build something'], ['swarm', 'Swarm review']].map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(id === mode), onclick: () => { mode = id; draw(); } }, name)));
-  $('ask').textContent = mode === 'build' ? 'What should we build?' : 'What should the swarm review check?';
+  $('ask').textContent = mode === 'build' ? 'What should the agents do?' : 'What should the swarm review?';
+  part($('mode'), [mode, view.agent.name], () => {
+    const turn = (to) => () => { mode = to; draw(); toTop(); };
+    return mode === 'build' ? h('button', { type: 'button', className: 'quiet', onclick: turn('swarm') }, 'Back to reviewing')
+      : [h('span', {}, `Something else to do? ${view.agent.name} can also plan a job and share it among workers.`), h('button', { type: 'button', className: 'quiet', onclick: turn('build') }, 'Give agents a job')];
+  });
   $('start').hidden = mode !== 'build';
   $('swarm').hidden = mode === 'build';
   if (mode === 'swarm') swarm.drawForm($('swarm'), draw);
@@ -501,10 +508,10 @@ function drawHome() {
     ? h('label', { className: 'pick' }, h('input', { type: 'checkbox', checked: team.screen, onchange: (event) => { team.screen = event.target.checked; } }), 'Use apps on my screen', h('small', {}, 'You allow each app. An agent sees only that app.'))
     : [h('button', { type: 'button', disabled: view.settings.addingScreen, onclick: () => send('screen', {}).catch(() => {}) }, view.settings.addingScreen ? 'Adding screen control' : 'Add screen control'), h('small', {}, 'Downloads Cua Driver from GitHub. It stays off until you choose it for a job.')]));
   const out = installed.length ? [] : view.services.filter((item) => item.version); // there, but not signed in
+  part($('needs'), [mode, installed.length, view.practice, out.map((item) => item.id), view.services.map((item) => item.missing), !installed.length && [picked, found, checking]], () => mode === 'swarm' && !view.practice && !installed.length && connectFirst(out, 'Connect an AI service before you start a review.'));
   part($('notes'), [view.uncommitted, installed.length, view.practice, out.map((item) => item.id), view.services.map((item) => item.missing), !installed.length && [picked, found, checking]], () => {
     if (view.practice) return 'This is practice. The agents follow a script and use no AI, but the copies, the tests and your decisions are real.';
-    if (!installed.length && !out.length) return view.services.length ? [h('p', { className: 'warn' }, 'Connect an AI service before you make a plan.'), connectCard()] : null;
-    if (out.length) return [h('p', { className: 'warn' }, `${out.map((item) => item.name).join(' and ')} ${out.length === 1 ? 'needs' : 'need'} you to sign in. Run this in a terminal, then check again.`), ...out.map((item) => command(INSTALL[item.id][1])), h('button', { type: 'button', onclick: () => check() }, 'Check again')];
+    if (!installed.length) return connectFirst(out, 'Connect an AI service before you make a plan.');
     return view.uncommitted ? `${plural(view.uncommitted, 'file')} ${view.uncommitted === 1 ? 'has' : 'have'} changes that you have not committed. Agents start from your last commit, so they will not see them.` : '';
   });
 }
@@ -714,9 +721,14 @@ const DOING = {
 };
 const CLOSED = { accepted: 'Accepted', kept: 'Kept as a branch', discarded: 'Discarded', reviewed: 'Reviewed', stopped: 'Stopped', failed: 'Failed' };
 
+const newReview = () => { mode = 'swarm'; again = true; draw(); toTop(); };
+const ownProject = (className = 'main') => h('button', { className, onclick: () => { again = false; toConnect = true; send('close', {}).catch(() => {}); } }, 'Now use my own project');
+/** What happens now, in the words for a job or for a fix. */
+const doing = (run) => ((run.fix && { planning: 'NAME opens each place and plans the repairs', building: 'The workers repair what you chose', testing: 'Your tests run on the repairs', reviewing: 'NAME checks each finding again', 'your review': 'The fix is ready' }[run.phase]) || DOING[run.phase]).replace('NAME', view.agent.name);
+
 function drawWork(run) {
   if (run.kind === 'swarm') {
-    swarm.drawTitle($('title'), $('after'), run, () => h('p', { className: 'row' }, h('button', { className: 'main', onclick: () => { mode = 'swarm'; again = true; draw(); toTop(); } }, 'Start another review'), h('button', { onclick: () => { mode = 'build'; again = true; draw(); toTop(); } }, 'Build something')));
+    swarm.drawTitle($('title'), $('after'), run, () => h('p', { className: 'row' }, h('button', { onclick: newReview }, view.practice ? 'Practise again' : 'Start another review'), view.practice && ownProject('')));
     swarm.drawTrial($('asks'), run, answer);
     swarm.drawReport($('result'), run);
     drawWorkers(run);
@@ -729,16 +741,18 @@ function drawWork(run) {
   const step = STEPS.findIndex(([, phases]) => phases.includes(run.phase));
   part($('title'), [run.job, run.phase, run.endedAt, view.agent.name], () => [
     h('h1', { className: 'job', title: run.job }, run.job.split('\n')[0]),
-    h('div', { className: 'progress' }, h('ol', { className: 'steps' }, STEPS.map(([name], index) => h('li', { className: run.endedAt ? (run.phase === 'accepted' || run.phase === 'kept' ? 'past' : '') : index === step ? 'now' : index < step ? 'past' : '', 'aria-current': !run.endedAt && index === step ? 'step' : null }, name))),
-      h('span', {}, run.endedAt ? CLOSED[run.phase] : DOING[run.phase].replace('NAME', view.agent.name))),
+    h('div', { className: 'progress' }, h('ol', { className: 'steps' }, STEPS.map(([title], index) => [run.fix && title === 'Build' ? 'Fix' : title]).map(([name], index) => h('li', { className: run.endedAt ? (run.phase === 'accepted' || run.phase === 'kept' ? 'past' : '') : index === step ? 'now' : index < step ? 'past' : '', 'aria-current': !run.endedAt && index === step ? 'step' : null }, name))),
+      h('span', {}, run.endedAt ? CLOSED[run.phase] : doing(run))),
   ]);
   part($('after'), [run.phase, run.note, run.endedAt, Object.keys(run.copies).length], () => [
     run.note && h('p', { className: run.phase === 'failed' ? 'note bad' : run.phase === 'accepted' || run.phase === 'kept' ? 'good' : 'note' }, run.note),
     run.endedAt && h('p', { className: 'row' },
-      view.practice && h('button', { className: 'main', onclick: () => { again = false; toConnect = true; send('close', {}).catch(() => {}); } }, 'Now use my own project'),
-      h('button', { className: view.practice ? '' : 'main', onclick: () => { again = true; $('job').value = view.job; draw(); toTop(); } }, view.practice ? 'Practice again' : 'Start another job'),
+      view.practice && ownProject(),
+      run.fix && h('button', { className: view.practice ? '' : 'main', onclick: () => send('show', { id: run.fix.review }).catch(() => {}) }, 'Back to the report'),
+      run.fix && h('button', { onclick: newReview }, view.practice ? 'Practise again' : 'Review again'),
+      !run.fix && h('button', { className: view.practice ? '' : 'main', onclick: () => { mode = 'build'; again = true; $('job').value = view.job; draw(); toTop(); } }, view.practice ? 'Practice again' : 'Start another job'),
       !view.practice && h('button', { onclick: () => follow(run) }, 'Go on from this job'),
-      ['accepted', 'kept'].includes(run.phase) && h('button', { onclick: () => showPlace('repo') }, 'See the commits'),
+      ['accepted', 'kept'].includes(run.phase) && h('button', { onclick: () => showPlace('repo') }, run.loose && run.phase === 'accepted' ? 'See the changes' : 'See the commits'),
       ['stopped', 'failed', 'kept'].includes(run.phase) && Object.keys(run.copies).length ? h('button', { onclick: () => send('resume', { id: run.id }).catch(() => {}) }, run.phase === 'kept' ? 'Review it again' : 'Continue this job') : null,
       run.phase === 'failed' && h('button', { onclick: () => { showPlace('help'); help.make(); } }, 'Report this problem')),
   ]);
@@ -759,11 +773,12 @@ function drawNow(run) {
     building: 'Next, the tests run on the combined work.', testing: `Next, ${view.agent.name} checks the result, and then you decide.`,
     reviewing: 'Next, you see the result and decide. Your project has not changed.', 'checking the goal': 'Next, you see the result and decide. Your project has not changed.',
   };
+  if (run.fix) NEXT.starting = NEXT.planning = 'Next, the workers repair what you chose, in their own copies.';
   const lead = run.agents.findLast((agent) => isLead(agent.name));
   const busy = lead?.status === 'working';
   const on = !run.endedAt && !run.asks.length && NEXT[run.phase] && (run.phase !== 'building' || busy);
   part($('now'), on ? [run.phase, busy && lead.now, view.agent] : null, () => on && h('div', { className: 'going' }, face('lead', busy ? 'working' : 'idle', 48),
-    h('div', {}, h('h2', {}, run.phase === 'building' ? `${view.agent.name} puts the work together` : DOING[run.phase].replace('NAME', view.agent.name)), busy && lead.now ? h('p', {}, named(lead.now)) : null, h('p', { className: 'muted' }, NEXT[run.phase]))));
+    h('div', {}, h('h2', {}, run.phase === 'building' ? `${view.agent.name} puts the work together` : doing(run)), busy && lead.now ? h('p', {}, named(lead.now)) : null, h('p', { className: 'muted' }, NEXT[run.phase]))));
 }
 
 /** What the colours of the cells mean: only those that are in the picture. */
@@ -879,9 +894,10 @@ function resultCard(run, ask) {
   const note = h('input', { 'aria-label': 'Change to the result', placeholder: 'Ask for a change' });
   const { tests, review, changes } = run;
   return h('form', { className: ask ? 'ask' : 'ask past', onsubmit: (event) => { event.preventDefault(); if (note.value.trim()) answer(ask, { choice: 'change', note: note.value })(event); } },
-    h('div', { className: 'asker' }, face('lead', ask ? 'needs you' : 'done', 52), h('div', {}, h('p', { className: ask ? 'warn' : 'muted' }, ask ? `${view.agent.name} checked the work` : 'The result'), h('h2', {}, ask ? ask.title : CLOSED[run.phase]))),
+    h('div', { className: 'asker' }, face('lead', ask ? 'needs you' : 'done', 52), h('div', {}, h('p', { className: ask ? 'warn' : 'muted' }, ask ? `${view.agent.name} checked the work` : 'The result'), h('h2', {}, ask ? run.fix ? 'Use this fix?' : ask.title : CLOSED[run.phase]))),
     h('p', {}, named(review.summary)),
     run.goal && h('p', { className: run.goal.met ? 'good' : 'note' }, h('strong', {}, run.goal.met ? 'Your goal is reached. ' : run.goal.met === false ? 'Your goal is not reached. ' : 'Your goal was not checked. '), named(run.goal.why ?? ''), h('small', {}, ` It is done when: ${run.goal.text}`)),
+    run.fix && h('details', { className: 'chosen' }, h('summary', {}, `You chose ${plural(run.fix.items.length, 'finding')}`), h('ul', {}, run.fix.items.map((item) => h('li', {}, item.title, item.where && h('code', {}, item.where))))),
     review.concerns.length ? h('ul', { className: 'concerns' }, review.concerns.map((text) => h('li', {}, named(text)))) : null,
     h('ul', { className: 'facts' },
       h('li', { className: tests ? (tests.passed ? 'good' : 'bad') : '' }, tests ? (tests.passed ? 'Tests pass' : 'Tests fail') : 'No tests ran'),
@@ -893,9 +909,10 @@ function resultCard(run, ask) {
       check.more > 0 && h('p', { className: 'muted' }, `And ${check.more} more.`),
       h('small', {}, 'From a module. It informs you and does not stop the result.'))),
     ask && h('p', { className: 'row' },
-      h('button', { type: 'button', className: 'main', onclick: answer(ask, { choice: 'accept' }) }, `Merge into ${run.target ?? 'your branch'}`),
+      h('button', { type: 'button', className: 'main', onclick: answer(ask, { choice: 'accept' }) }, run.loose ? 'Put it in my files' : `Merge into ${run.target ?? 'your branch'}`),
       h('button', { type: 'button', onclick: answer(ask, { choice: 'keep' }) }, 'Keep as a branch'),
       h('button', { type: 'button', className: 'danger', onclick: (event) => confirmDiscard(event, ask) }, 'Discard')),
+    ask && run.loose && h('p', { className: 'muted' }, `The fix goes into your files, next to your own changes that you have not committed. ${NAME} commits nothing.`),
     gallery(run.gallery, ask, note),
     ask && h('p', { className: 'row' }, note, h('button', {}, 'Change the result')),
     tests && h('details', {}, h('summary', {}, `Output of ${tests.command}`), h('pre', {}, tests.output)),
@@ -1033,7 +1050,7 @@ function drawHelper(run) {
   });
   $('offer').hidden = !view.agent.offered && !view.agent.problem;
   const said = runs.flatMap((agent) => [...agent.activity, ...(agent.error ? [{ kind: 'bad', text: agent.error }] : [])]).slice(-150);
-  part($('talk'), [said, view.agent.name, Boolean(active)], () => (said.length ? entries(said) : h('p', { className: 'muted' }, `${view.agent.name} plans each job, settles conflicts and checks the result before you see it.`)));
+  part($('talk'), [said, view.agent.name, Boolean(active)], () => (said.length ? entries(said) : h('p', { className: 'muted' }, `${view.agent.name} puts the findings of a review together, and checks every fix before you see it.`)));
   const working = run?.agents.filter((agent) => ['working', 'needs you'].includes(agent.status)).map((agent) => agent.name) ?? [];
   $('message').hidden = !active || !working.length || view.practice;
   part($('to'), [working, view.agent.name], () => [...working, ...(working.length > 1 ? ['all'] : [])].map((name) => h('option', { value: name }, shown(name))));
@@ -1085,7 +1102,7 @@ addEventListener('keydown', (event) => { if (event.key === '.' && (event.metaKey
 // In the next picture, because drawing can change the size of the floor again.
 new ResizeObserver(() => requestAnimationFrame(() => { if (view) drawFloor(home() ? null : view.run); })).observe($('floor'));
 
-const swarm = swarmPage({ h, part, call, send, banner, plural, face, shown, left, when, time, view: () => view, giveJob: (text) => giveJob(text), begun: () => { again = false; draw(); } });
+const swarm = swarmPage({ h, part, call, send, banner, plural, face, shown, left, when, time, view: () => view, giveJob: (text) => giveJob(text), openJob: (id) => send('show', { id }).catch(() => {}), begun: () => { again = false; draw(); } });
 const crowd = crowdPage({ h, part, call, send, face, time, count, plural, service, view: () => view, redraw: () => { if (view) draw(); } });
 const home = () => !view.run || again;
 
@@ -1115,7 +1132,7 @@ It works when "npm test" passes and the folder has a module.json that follows th
 const modules = modulesPage({ h, part, send, plural, view: () => view, draw: () => draw(), makeModule: () => { makes = true; draw(); } });
 let makes = false; // the workshop is opening, and the job for it comes next
 const help = helpPage({ h, part, call, send, banner, view: () => view, name: NAME, draw: () => draw(), pageErrors, closed: (text) => { quit = text; } });
-const repo = repository({ $, h, part, call, banner, command, plural, giveJob });
+const repo = repository({ $, h, part, call, banner, command, plural, giveJob, review: () => { place = null; mode = 'swarm'; again = true; swarm.choose('branch'); draw(); toTop(); } });
 function showPlace(name) {
   place = name;
   banner('');
@@ -1162,7 +1179,7 @@ function draw() {
   if (place === 'knows') drawKnows();
   modules.draw($('modules'), place === 'modules');
   help.draw($('help'), place === 'help');
-  if (place || before) part($('title'), [place, view.project], () => h('h1', { className: 'job' }, place === 'repo' ? 'Repository' : place === 'knows' ? 'What agents know' : place === 'modules' ? 'Modules' : place === 'help' ? 'Help' : view.project ? 'New job' : ''));
+  if (place || before) part($('title'), [place, view.project, mode], () => h('h1', { className: 'job' }, place === 'repo' ? 'Repository' : place === 'knows' ? 'What agents know' : place === 'modules' ? 'Modules' : place === 'help' ? 'Help' : view.project ? (mode === 'build' ? 'New job' : 'New review') : ''));
   drawFloor(before ? null : run);
   drawKey(before || place ? null : run);
   drawHelper(before ? null : run);

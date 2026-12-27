@@ -1,5 +1,6 @@
 // What the scripted agents do. Nothing here is written by an AI while it runs.
 
+import { readdirSync, rmSync } from 'node:fs';
 import { CLAIMS } from './pages.js';
 
 export const JOB = 'Let readers tag their books and find books by tag. Add a CSV export, and remove the old text export.';
@@ -216,6 +217,118 @@ async function joinPages(a, task) {
   });
 }
 
+// The practice fixes. In the small project the script knows the repair of each finding.
+const TITLE_TEST = `import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addBook } from '../src/index.js';
+
+test('a title of only spaces is refused', () => {
+  assert.throws(() => addBook([], { title: '   ' }), /title/);
+});
+`;
+const EXPORT_TEST = `import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { toText } from '../src/index.js';
+
+test('the export has one line for each book', () => {
+  const shelf = [{ title: 'Emma', author: 'Jane Austen' }, { title: 'Dune', author: 'Frank Herbert' }];
+  assert.equal(toText(shelf), 'Emma (Jane Austen)\\nDune (Frank Herbert)');
+});
+`;
+const NO_AUTHOR_TEST = `
+test('a book without an author shows only its title', () => {
+  assert.equal(toText([{ title: 'Beowulf' }]), 'Beowulf');
+});
+`;
+const SMALL = { title: /^A title of only spaces/, author: /^A book without an author/, test: /^The export has no test/, join: /^Put toText/, apart: /^Keep each export/ };
+const wants = (repairs, name) => repairs.some((item) => SMALL[name].test(item.title));
+
+async function planRepairs(a, repairs) {
+  a.say('I will open each place first, to see if the finding is right.');
+  for (const file of [...new Set(repairs.flatMap((item) => item.where.match(/[\w./-]+\.js/g) ?? []))].slice(0, 5)) await a.do(`Reading ${file}`, 1.2);
+  const large = !a.exists('src/index.js');
+  const tasks = [];
+  if (large) {
+    const areas = readdirSync('src');
+    const share = Math.ceil(areas.length / 4);
+    for (let i = 0; i < areas.length; i += share) {
+      const mine = areas.slice(i, i + share);
+      tasks.push({ title: `Repair ${mine.join(' and ')}`, detail: `Repair in ${mine.join(' and ')}: ${repairs.map((item) => item.title).join('; ')}.`, files: mine.map((area) => `src/${area}/`) });
+    }
+  } else {
+    const mine = (names) => repairs.filter((item) => names.some((name) => SMALL[name].test(item.title)));
+    for (const [names, title, files] of [[['title'], 'Refuse a title of only spaces', ['src/index.js', 'test/title.test.js']], [['author', 'test', 'join', 'apart'], 'Repair the text export', [EXPORT, 'test/export.test.js']]]) {
+      const own = mine(names);
+      if (own.length) tasks.push({ title, detail: own.map((item) => `${item.title}. ${item.detail} Place: ${item.where}.`).join('\n'), files });
+    }
+  }
+  await a.tool('submit_plan', { summary: tasks.length > 1 ? 'The findings touch different files, so workers can repair them at the same time.' : 'This is one small repair.', tasks });
+}
+
+async function repairSmall(a, { title, detail }) {
+  if (title.startsWith('Refuse')) {
+    await a.do('Reading src/index.js', 1.2);
+    await a.write('test/title.test.js', TITLE_TEST);
+    await a.do('Running the tests, which must fail now', 1);
+    await a.tool('run_tests');
+    await a.write('src/index.js', a.read('src/index.js').replace('if (!book.title)', 'if (!book.title?.trim())'));
+    await a.do('Running the tests again', 1);
+    await a.tool('run_tests');
+    await a.tool('finish_task', { summary: 'A title of only spaces is refused, with the same message as an empty one. A new test shows it.' });
+    return;
+  }
+  const has = (name) => detail.split('\n').some((line) => SMALL[name].test(line));
+  const done = [];
+  await a.do(`Reading ${EXPORT}`, 1.2);
+  if (has('author')) {
+    await a.write(EXPORT, a.read(EXPORT).replace('`${book.title} (${book.author})`', '(book.author ? `${book.title} (${book.author})` : book.title)'));
+    done.push('A book without an author shows only its title.');
+  }
+  if (has('author') || has('test')) { await a.write('test/export.test.js', EXPORT_TEST + (has('author') ? NO_AUTHOR_TEST : '')); done.push('The export has tests.'); }
+  if (has('join') && !has('apart')) {
+    await a.write('src/index.js', a.read('src/index.js').replace(OLD_EXPORT, a.read(EXPORT)));
+    await a.do(`Removing ${EXPORT}`, 0.5);
+    rmSync(EXPORT);
+    done.push('toText is in src/index.js now.');
+  }
+  await a.do('Running the tests', 1);
+  await a.tool('run_tests');
+  await a.tool('finish_task', { summary: done.join(' ') || 'Nothing had to change.', ...(has('apart') ? { concerns: has('join') ? 'Two findings ask for the opposite, so the export stays in its own file.' : 'The export already has its own file, so nothing changed for that.' } : {}) });
+}
+
+/** In the larger project a repair is a plain change of words, in each file that has the fault. */
+const REPAIRS = {
+  spaces: (code) => code.replace('if (!name)', 'if (!name?.trim())'),
+  missing: (code) => code.replace('${item.person}', "${item.person ?? 'nobody yet'}"),
+  silent: (code) => code.replace('  try { await store.write(items); } catch {}', '  await store.write(items);'),
+  guess: (code) => code.replace('Math.floor(Math.random() * 10000)', 'randomInt(10_000)').replace('\n\n', "\n\nimport { randomInt } from 'node:crypto';\n\n"),
+};
+async function repairLarge(a, { files, detail }) {
+  const chosen = Object.keys(REPAIRS).filter((name) => detail.includes(FAULTS[name].title));
+  const changed = [];
+  for (const file of files.flatMap((area) => readdirSync(area).map((name) => `${area}${name}`))) {
+    const code = a.read(file);
+    const faults = chosen.filter((name) => FAULTS[name].find(code));
+    if (!faults.length) continue;
+    await a.do(`Reading ${file}`, 0.8);
+    await a.write(file, faults.reduce((text, name) => REPAIRS[name](text), code));
+    changed.push(file);
+  }
+  await a.tool('finish_task', { summary: changed.length ? `Repaired ${changed.length} file${changed.length > 1 ? 's' : ''}.` : 'No file here had one of the chosen problems.' });
+}
+
+async function reviewRepairs(a, repairs) {
+  await a.do('Reading the full difference', 1.8);
+  await a.do('Opening the place of each finding again', 1.5);
+  await a.tool('run_tests');
+  const large = !a.exists('src/index.js');
+  const left = large ? repairs.filter((item) => !Object.keys(REPAIRS).some((name) => FAULTS[name].title === item.title)) : [];
+  const concerns = left.map((item) => (item.title === FAULTS.key.title ? 'The key in the code is an example for the help text and opens nothing, so it stays.' : `Not repaired: ${item.title}. The script of this practice has no repair for it.`));
+  if (!large && wants(repairs, 'apart')) concerns.push(wants(repairs, 'join') ? 'Two findings ask for the opposite. The export stays in its own file.' : 'The export already has its own file, so nothing changed for that finding.');
+  const settled = repairs.length - Math.min(concerns.length, repairs.length);
+  await a.tool('submit_review', { summary: settled === repairs.length ? (settled === 1 ? 'The finding is settled, with a small change.' : `All ${settled} findings are settled, each with a small change.`) : `${settled} of the ${repairs.length} findings are settled, each with a small change.`, concerns });
+}
+
 async function look(a, task) {
   if (task.files?.[0].startsWith('sources/')) return readPages(a, task);
   if (task.files) return lookAtPart(a, task);
@@ -278,6 +391,9 @@ export async function steps(agent, role, task) {
   if (role === 'merge') return merge(agent, task);
   if (role === 'check') return check(agent, task);
   await agent.tool('todo_list');
+  if (task?.repairs && !task.conflicts) return role === 'plan' ? planRepairs(agent, task.repairs) : reviewRepairs(agent, task.repairs);
+  if (role === 'work' && /^Repair /.test(task.title) && task.files[0].endsWith('/')) return repairLarge(agent, task);
+  if (role === 'work' && /^(Refuse a title|Repair the text)/.test(task.title)) return repairSmall(agent, task);
   if (role === 'plan') return plan(agent);
   if (role === 'goal') { await agent.do('Checking the goal', 1.5); await agent.tool('submit_goal', { met: true, why: 'Scripted answer: the tags, the CSV export and their tests are there.' }); return; }
   if (role === 'review') return review(agent, task);

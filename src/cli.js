@@ -24,10 +24,10 @@ import { NAME } from '../web/name.js';
 import { compareVersions, VERSION } from './version.js';
 
 const HELP = `${bold(NAME)}
-A lead agent splits a job, workers build it side by side, and you review one result.
+Many small agents review your code. You choose what they fix, and you approve each fix.
 
   quantshell-praxis                 open the page, with the project in this folder
-  quantshell-praxis "the job"       do a job in the terminal
+  quantshell-praxis "the job"       give agents a job in the terminal; reviews are on the page
   quantshell-praxis practice        try it with scripted agents (no AI, no cost)
   quantshell-praxis allowance       show what is left on each AI service
   quantshell-praxis key SERVICE     use your own API key for a service: claude, codex, grok, mistral or nvidia (see --env, --remove)

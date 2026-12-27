@@ -8,7 +8,7 @@ const KIND = { new: 'New', changed: 'Changed', deleted: 'Deleted', conflict: 'Co
 const CHECKS = { pass: ['good', 'Checks pass'], fail: ['bad', 'Checks fail'], run: ['warn', 'Checks run'] };
 const REVIEW = { APPROVED: ['good', 'Approved'], CHANGES_REQUESTED: ['warn', 'Changes requested'] };
 
-export function repository({ $, h, part, call, banner, command, plural, giveJob, choose }) {
+export function repository({ $, h, part, call, banner, command, plural, giveJob, review, choose }) {
   let shown = false;
   let data = null;
   let busy = null; // what runs now
@@ -294,7 +294,8 @@ export function repository({ $, h, part, call, banner, command, plural, giveJob,
       if (tab === 'requests') {
         return [lists.requests.length ? h('ul', { className: 'list' }, lists.requests.map((item) => h('li', {}, h('div', { className: 'what' }, h('strong', {}, item.title), h('small', {}, `#${item.number} by ${item.by}, ${item.branch} into ${item.base}, ${ago(item.at)}`)),
           item.draft && h('small', {}, 'Draft'), item.checks && h('small', { className: CHECKS[item.checks][0] }, CHECKS[item.checks][1]), item.review && REVIEW[item.review] && h('small', { className: REVIEW[item.review][0] }, REVIEW[item.review][1]),
-          h('button', { disabled: Boolean(busy) || item.branch === data.branch, onclick: () => run('Getting the branch', { do: 'take', number: item.number }).then((answer) => answer && banner(`You are on ${answer.repo.branch}.`, 'good')) }, item.branch === data.branch ? 'You are here' : 'Switch to it'), link(item.url, 'Open')))) : empty('No open pull requests', `In ${lists.place ?? data.remote.github}.`), again];
+          h('button', { disabled: Boolean(busy) || item.branch === data.branch, onclick: () => run('Getting the branch', { do: 'take', number: item.number }).then((answer) => answer && banner(`You are on ${answer.repo.branch}.`, 'good')) }, item.branch === data.branch ? 'You are here' : 'Switch to it'),
+          h('button', { className: 'main', disabled: Boolean(busy), title: 'Switch to its branch, and let a swarm review what it changes', onclick: () => (item.branch === data.branch ? review() : run('Getting the branch', { do: 'take', number: item.number }).then((answer) => answer && review())) }, 'Review it'), link(item.url, 'Open')))) : empty('No open pull requests', `In ${lists.place ?? data.remote.github}.`), again];
       }
       return [lists.issues.length ? h('ul', { className: 'list' }, lists.issues.map((item) => h('li', {}, h('div', { className: 'what' }, h('strong', {}, item.title), h('small', {}, `#${item.number} by ${item.by}, ${ago(item.at)}${item.labels.length ? `, ${item.labels.join(', ')}` : ''}`)),
         h('button', { onclick: () => giveJob(`${item.title}\n\n${item.body}\n\nThis is issue #${item.number}: ${item.url}`) }, 'Give it to the agents'), link(item.url, 'Open')))) : empty('No open issues', `In ${lists.place ?? data.remote.github}.`),

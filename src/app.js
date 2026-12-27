@@ -17,6 +17,7 @@ import { checkFolder, isEmpty, missing, pickFolder, recentProjects, rememberProj
 import { clone, githubState, home, issues, makePullRequest, makeRepository, myRepositories, pullRequests } from './github.js';
 import { programs } from './programs/index.js';
 import { actions, online, remoteOf, repoState } from './repo.js';
+import { fixOf } from './fix.js';
 import { BOOKSHELF, listRuns, makePracticeProject, OVER, Run } from './run.js';
 import { Schedule } from './schedule.js';
 import { earlierText } from './prompts.js';
@@ -317,6 +318,24 @@ export class App extends EventEmitter {
     return this.follow(run);
   }
 
+  /** Repair findings of a review. The person chose them, so the plan starts at once, and they decide on the result. */
+  fix({ review, numbers, note }) {
+    this.roomForJob();
+    if (!this.project) throw new Error('Choose a project first.');
+    const { state } = this.run?.state.id === review ? this.run : this.load(String(review), this.config);
+    const { job, fix } = fixOf(state, numbers, note);
+    const config = loadConfig(this.options.config);
+    const run = new Run({ project: this.project, job, config, ...this.team(config), practice: this.practice, fix });
+    run.state.auto = true;
+    return this.follow(run);
+  }
+
+  /** The jobs that repair findings of this review, the newest first. */
+  fixesOf(review) {
+    const now = [...this.jobs.values()].map(({ state }) => state).filter((state) => state.fix).map(({ id, phase, fix }) => ({ id, phase, fix: { review: fix.review, numbers: fix.items.map((item) => item.number) } }));
+    return [...now, ...(this.earlier ?? []).filter((item) => item.fix && !this.jobs.has(item.id))].filter((item) => item.fix.review === review).map(({ id, phase, fix }) => ({ id, phase, numbers: fix.numbers }));
+  }
+
   /** Fill the form with the same models the next time. */
   keepThinking(thinking) {
     saveSetting('thinking', thinking);
@@ -485,7 +504,7 @@ export class App extends EventEmitter {
       modules: this.added,
       memory: this.project ? new Memory(this.project).read() : null,
       schedule: this.project && !this.practice ? new Schedule(this.project).read().map(({ choices: _, ...item }) => item) : [],
-      run: run && { ...(this.run.light?.() ?? run), gallery: await this.run.gallery?.() ?? [] },
+      run: run && { ...(this.run.light?.() ?? run), ...(run.kind === 'swarm' && this.project && { fixes: this.fixesOf(run.id) }), gallery: await this.run.gallery?.() ?? [] },
     };
   }
 

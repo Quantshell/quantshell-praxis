@@ -15,13 +15,13 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { CROWD, MOST_AGENTS, MOST_CHECKS } from './angles.js';
-import { addView, author, currentBranch, diff, git, head, removeCopy } from './git.js';
+import { snapshot } from './fix.js';
+import { addView, currentBranch, diff, git, head, removeCopy } from './git.js';
 import { goodSize, MOST_PARTS, readable, split } from './parts.js';
 import { checkModels } from './config.js';
 import * as prompts from './prompts.js';
 import { computerHolds, LIMITED, Queue } from './queue.js';
 import { redact } from './redact.js';
-import { SECRET } from './repo.js';
 import { Run } from './run.js';
 import { readPage, sourceOf, SOURCES } from './sources.js';
 import { clip, oneLine, plain } from './text.js';
@@ -80,7 +80,7 @@ export class Swarm extends Run {
   async prepareSubject() {
     const { kind, file, text, data } = this.subject;
     const base = await head(this.project);
-    const now = await this.snapshot(base);
+    const now = await snapshot(this.project, this.folder, 'For a swarm review');
     const copy = await addView(this.project, join(this.folder, 'copies', 'view'), now);
     this.state.copies.view = copy;
     const put = (name, content) => {
@@ -153,20 +153,6 @@ export class Swarm extends Run {
       finding.sources = [...quotes].map(([file, quote]) => ({ number: files.indexOf(file) + 1, quote })).sort((a, b) => a.number - b.number);
     }
     report.findings.sort((a, b) => LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level) || b.sources.length - a.sources.length);
-  }
-
-  /** A commit of the files as they are now. No branch points to it, and the person's own index is not touched. */
-  async snapshot(base) {
-    const index = join(this.folder, 'index');
-    const env = { GIT_INDEX_FILE: index };
-    try {
-      await git(this.project, ['read-tree', base], { env });
-      const { out } = await git(this.project, ['ls-files', '-z', '--others', '--exclude-standard']);
-      const secret = out.split('\0').filter((name) => SECRET(name)).map((name) => `:(top,exclude,literal)${name}`);
-      await git(this.project, ['add', '-A', '--', ':/', ...secret], { env });
-      const tree = (await git(this.project, ['write-tree'], { env })).out.trim();
-      return (await git(this.project, [...(await author(this.project)), 'commit-tree', tree, '-p', base, '-m', 'For a swarm review'])).out.trim();
-    } finally { rmSync(index, { force: true }); }
   }
 
   /** Give each agent its place: its angle, its part and its team. */
