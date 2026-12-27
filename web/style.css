@@ -342,6 +342,11 @@ main { flex: 1; overflow: auto; padding: 14px 0 48px; }
 
 /* Modules */
 #modules { width: min(820px, 100% - 40px); padding-top: 10px; }
+#modules.viewing { width: 100%; max-width: none; height: 100%; padding: 0; }
+#modules .rest:not([hidden]) { display: grid; gap: 18px; }
+#modules .viewer:not([hidden]) { display: flex; flex-direction: column; height: 100%; }
+#modules .viewer .row { padding: 6px 16px; }
+#modules iframe { flex: 1; width: 100%; min-height: 420px; border: 0; border-top: 1px solid var(--line); background: var(--bg); }
 #modules h3 { font: 500 15px/1.4 var(--sans); }
 #modules h3 small { margin-left: 8px; font-weight: 400; }
 #modules li > div { flex: 1; display: grid; gap: 4px; padding: 4px 0; }

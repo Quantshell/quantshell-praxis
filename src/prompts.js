@@ -75,7 +75,7 @@ export function instructions({ name, role, folder, notes, own, given = [] }) {
 
 /** What a job that follows another one must know about it. */
 export function earlierText({ job, phase, branch, plan, review, goal }) {
-  const end = { accepted: "The person accepted the result, and it is in the project.", kept: `The person did not merge the result. It is on the branch ${branch}.`, discarded: 'The person did not use the result, so it is not in the project.' };
+  const end = { accepted: "The person accepted the result, and it is in the project.", partly: "The person took only the finished parts of the result into the project.", kept: `The person did not merge the result. It is on the branch ${branch}.`, discarded: 'The person did not use the result, so it is not in the project.' };
   return clip([
     `The job was:\n${job}`, end[phase] ?? 'It did not finish, so its work is not in the project.',
     review && `The result: ${review.summary}`,

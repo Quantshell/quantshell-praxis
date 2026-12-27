@@ -161,7 +161,7 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
   }
   /** The newest fix that says something about this finding. */
   function stateOf(run, number) {
-    const fix = (run.fixes ?? []).find((item) => item.numbers.includes(number) && !['discarded', 'stopped', 'failed'].includes(item.phase));
+    const fix = (run.fixes ?? []).find((item) => item.numbers.includes(number) && !['partly', 'discarded', 'stopped', 'failed'].includes(item.phase));
     return fix && { id: fix.id, words: fix.phase === 'accepted' ? 'Fixed' : fix.phase === 'kept' ? 'Its fix is on a branch' : 'Agents fix this now', done: fix.phase === 'accepted' };
   }
   function fixBar(run, redraw) {

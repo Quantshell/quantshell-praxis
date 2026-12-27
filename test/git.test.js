@@ -1,12 +1,12 @@
 // Copies of a project that are made at the same moment.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { git, project } from './helpers.js';
 import { App } from '../src/app.js';
-import { addCopy, addView, inTurn, removeCopy } from '../src/git.js';
+import { addCopy, addView, commitAll, inTurn, removeCopy } from '../src/git.js';
 
 test('work in one repository waits its turn, and work in another does not', async () => {
   let running = 0; let most = 0;
@@ -56,4 +56,14 @@ test('when git cannot make a copy, the record of the job has all that git said',
   assert.match(said.command, /^worktree add/);
   assert.equal(said.code, 128);
   assert.match(said.err, /worktrees/);
+});
+
+test('a git command waits while another one holds the lock', async () => {
+  const folder = project();
+  const lock = join(folder, '.git', 'index.lock');
+  writeFileSync(lock, '');
+  writeFileSync(join(folder, 'new.txt'), 'new\n');
+  setTimeout(() => rmSync(lock), 300);
+  await commitAll({ path: folder, gitDir: join(folder, '.git'), links: [] }, 'second');
+  assert.equal(git(folder, 'log', '-1', '--format=%s'), 'second');
 });

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { NAME } from '../web/name.js';
 
@@ -11,9 +12,23 @@ const SAFE = [
   '-c', 'submodule.recurse=false', '-c', 'diff.external=', '-c', 'core.quotepath=false',
 ];
 
-export function git(place, args, { ok = [0], input, config = [], env: more = {}, timeout = 0 } = {}) {
+// Another git command in the same folder, such as an agent's own one, holds this lock for a moment.
+const BUSY = /index\.lock': File exists/;
+const BUSY_WAITS = [50, 100, 200, 400, 800, 1500, 3000];
+
+export async function git(place, args, options) {
+  for (const wait of BUSY_WAITS) {
+    try { return await once(place, args, options); } catch (error) {
+      if (!BUSY.test(error.git?.err ?? '')) throw error;
+      await new Promise((resolve) => { setTimeout(resolve, wait); });
+    }
+  }
+  return once(place, args, options);
+}
+
+function once(place, args, { ok = [0], input, config = [], env: more = {}, timeout = 0 } = {}) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
-  Object.assign(env, { GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true', LC_ALL: 'C' }, more);
+  Object.assign(env, { GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' }, more);
   const cwd = typeof place === 'string' ? place : place.path;
   if (typeof place !== 'string') Object.assign(env, { GIT_DIR: place.gitDir, GIT_WORK_TREE: place.path });
   return new Promise((done, fail) => {
@@ -110,6 +125,39 @@ export async function removeCopy(root, copy, { branch = false } = {}) {
     [['worktree', 'prune']],
     ...(branch ? [[['branch', '-D', copy.branch], { ok: [0, 1] }]] : []), // it reads the records of all copies too
   ]);
+}
+
+/**
+ * Remove a copy that a crash left half made. It goes only when it is sure that nothing in it is new:
+ * its branch has no commit that `known` does not have, and its folder has no changed, new or ignored
+ * file. Files that are missing do not count. Says if the name is free now.
+ */
+export async function clearLeftover(root, path, branch, known) {
+  const ref = await git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { ok: [0, 1] });
+  const there = existsSync(path);
+  if (ref.code !== 0 && !there) return true;
+  try {
+    if (ref.code === 0 && (await git(root, ['merge-base', '--is-ancestor', branch, known], { ok: [0, 1] })).code !== 0) return false;
+    if (there && readdirSync(path).length) {
+      if (ref.code !== 0) return false;
+      // The repository says which record belongs to this folder. The folder itself is not asked.
+      const records = join(await repository(root), 'worktrees');
+      const real = join(realpathSync(path), '.git');
+      const gitDir = readdirSync(records).map((name) => join(records, name)).find((dir) => { try { return realpathSync(readFileSync(join(dir, 'gitdir'), 'utf8').trim()) === real; } catch { return false; } });
+      if (!gitDir || readFileSync(join(gitDir, 'HEAD'), 'utf8').trim() !== `ref: refs/heads/${branch}`) return false;
+      // Compare with the commit through an index of our own, because the copy's own one can be half written.
+      const scratch = mkdtempSync(join(tmpdir(), 'praxis-index-'));
+      try {
+        const env = { GIT_INDEX_FILE: join(scratch, 'index') };
+        await git({ path, gitDir }, ['read-tree', branch], { env });
+        const { out } = await git({ path, gitDir }, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--ignored'], { env });
+        if (out.split('\0').some((line) => line && !line.startsWith(' D '))) return false;
+      } finally { rmSync(scratch, { recursive: true, force: true }); }
+    }
+    await worktree(root, [[['worktree', 'unlock', path], { ok: [0, 128] }]]); // git locks a copy while it makes it
+    await removeCopy(root, { path, branch }, { branch: ref.code === 0 });
+  } catch { return false; }
+  return !existsSync(path) && (await git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { ok: [0, 1] })).code !== 0;
 }
 
 const paths = (copy) => ['--', '.', ...(copy.links ?? []).map((name) => `:(top,exclude)${name}`)];

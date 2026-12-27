@@ -1,0 +1,21 @@
+{
+ "network": "private Cardano network (Yaci DevKit 0.12.0), not public Preview",
+ "what": "every wallet redeems its whole coin at the same moment",
+ "wallets": 1000,
+ "wallets_are": "test wallets run by scripts, controlled by one AI agent",
+ "redeemed": 1000,
+ "first_try_refused": 18,
+ "gave_up": 0,
+ "seconds_to_last_block": 320.3,
+ "average_seconds_between_blocks": 20,
+ "block_limits": {
+  "bytes": 90112,
+  "memory": 72000000,
+  "steps": 20000000000
+ },
+ "node": "cardano-node 11.0.1 - linux-x86_64 - ghc-9.6",
+ "times": {
+  "built_submitted_accepted_rejected": "exact, this program's clock",
+  "in_block": "the block's slot time, exact to one second"
+ }
+}

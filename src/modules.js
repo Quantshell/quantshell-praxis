@@ -19,7 +19,9 @@ const REVIEWS = ['code', 'document', 'design'];
 const LEVELS = ['high', 'medium', 'low'];
 const MOST_FILES = 300;
 const MOST_BYTES = 10_000_000;
+const MOST_VIEW = 6_000_000;
 const ID = /^[a-z][a-z0-9-]{1,23}$/;
+const VIEW = /^[a-zA-Z0-9][\w-]{0,59}\.html$/;
 const TOOL = /^[a-z][a-z0-9_]{0,23}$/;
 const EXAMPLE = fileURLToPath(new URL('../modules/', import.meta.url));
 // Parts of this tool that are modules too. They come with it and are on at the start. A person can
@@ -78,7 +80,7 @@ export function readModule(folder) {
   const access = uses.files ?? 'none';
   if (!FILES.includes(access)) throw new Error('uses.files must be "none", "read" or "write".');
   const adds = data.adds ?? {};
-  only(adds, ['tools', 'check', 'reviews'], 'adds');
+  only(adds, ['tools', 'check', 'reviews', 'view'], 'adds');
   const tools = adds.tools ?? [];
   if (!Array.isArray(tools) || tools.length > 12 || tools.some((name) => !TOOL.test(name))) throw new Error('adds.tools must list at most 12 tool names.');
   if (adds.check !== undefined && !TOOL.test(adds.check)) throw new Error('adds.check must be the name of one tool.');
@@ -88,18 +90,26 @@ export function readModule(folder) {
     only(review, ['for', 'title', 'ask'], 'A review');
     if (!REVIEWS.includes(review.for) || typeof review.title !== 'string' || typeof review.ask !== 'string' || !review.title.trim()) throw new Error('A review needs for (code, document or design), title and ask.');
   }
+  const { view } = adds;
+  if (view !== undefined) {
+    only(view, ['title', 'file'], 'adds.view');
+    if (typeof view.title !== 'string' || !view.title.trim() || view.title.length > 40) throw new Error('adds.view needs a title of at most 40 characters.');
+    if (typeof view.file !== 'string' || !VIEW.test(view.file)) throw new Error('adds.view.file must be the plain name of an .html file.');
+    if (!files.includes(view.file)) throw new Error(`adds.view names ${view.file}, which is not in the module.`);
+    if (lstatSync(join(folder, view.file)).size > MOST_VIEW) throw new Error(`The page of a module may have at most ${MOST_VIEW / 1e6} MB.`);
+  }
   const { run } = data;
   const needsProgram = tools.length > 0 || adds.check !== undefined;
   if (run !== undefined && (!Array.isArray(run) || !run.length || run.length > 10 || run.some((word) => typeof word !== 'string' || !word || word.startsWith('/') || word.split(/[\\/]/).includes('..')))) throw new Error('run must be a list, such as ["node", "main.js"], with paths inside the module.');
   if (run !== undefined && (run[0] !== 'node' || !run[1])) throw new Error('A module\'s program must be for Node: ["node", "main.js"].');
   if (run && !files.includes(run[1])) throw new Error(`run names ${oneLine(run[1], 60)}, which is not in the module.`);
   if (needsProgram && !run) throw new Error('Tools and checks need run, the program that gives them.');
-  if (!needsProgram && !reviews.length) throw new Error('This module adds nothing.');
+  if (!needsProgram && !reviews.length && !view) throw new Error('This module adds nothing.');
   return {
     id: data.id, name: oneLine(data.name, 40), version: oneLine(data.version, 20), description: oneLine(data.description, 300),
     author: data.author ? oneLine(String(data.author), 80) : null, license: data.license ? oneLine(String(data.license), 40) : null,
     run: run ?? null, uses: { files: access }, files, mark, folder,
-    adds: { tools, check: adds.check ?? null, reviews: reviews.map((review) => ({ for: review.for, title: oneLine(review.title, 60), ask: plain(review.ask).slice(0, 1000) })) },
+    adds: { tools, check: adds.check ?? null, view: view ? { title: oneLine(view.title, 40), file: view.file } : null, reviews: reviews.map((review) => ({ for: review.for, title: oneLine(review.title, 60), ask: plain(review.ask).slice(0, 1000) })) },
   };
 }
 
@@ -246,6 +256,12 @@ export class Modules {
       ...this.builtIn().filter((item) => item.on).map((item) => item.module),
       ...this.own().filter(([, entry]) => entry.on).flatMap(([id, entry]) => { try { return [this.load(id, entry.current)]; } catch { return []; } }),
     ];
+  }
+
+  /** The page of a module, or null. Only the files that the person turned on count, so a change or Off ends it. */
+  page(id, mark) {
+    const module = this.on().find((item) => item.id === id && item.mark === mark);
+    return module?.adds.view ? readFileSync(join(module.folder, module.adds.view.file)) : null;
   }
 
   /** Try a module apart from the running tool, and say what it is, before the person decides. */

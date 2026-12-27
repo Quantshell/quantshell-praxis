@@ -172,7 +172,7 @@ test('the workshop has a guide and an example, and offers what is made there', {
   assert.ok(readdirSync(join(folder, 'example')).includes('module.example.json'));
   mkdirSync(join(folder, 'mine'));
   cpSync(make({ id: 'mine' }), join(folder, 'mine'), { recursive: true });
-  assert.deepEqual(new Modules().offered().map((item) => item.id), ['mine']); // the example is on already
+  assert.deepEqual(new Modules().offered().map((item) => item.id), ['mine', 'stress-test']); // the other example is on already
   await makeWorkshop();
   assert.ok(existsSync(join(folder, 'mine')));
 });

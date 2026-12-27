@@ -651,7 +651,7 @@ function drawFloor(run) {
       },
     });
   } catch (error) { console.error(error); viewed = 'plain'; drawFloor(run); return; }
-  hive.show(view, run, { look, shown, leadStatus: run && ['accepted', 'kept', 'reviewed'].includes(run.phase) ? 'done' : leadNow(run), workers: !view.project ? 3 : view.practice ? 2 : Number($('agents').value) || 2 });
+  hive.show(view, run, { look, shown, leadStatus: run && ['accepted', 'partly', 'kept', 'reviewed'].includes(run.phase) ? 'done' : leadNow(run), workers: !view.project ? 3 : view.practice ? 2 : Number($('agents').value) || 2 });
 }
 function openAgent(name) {
   if (view.run?.rows && !isLead(name)) { crowd.choose(name, { scroll: true }); return; }
@@ -690,7 +690,7 @@ function drawPlain(run) {
   const lead = leadNow(run);
   const early = ['starting', 'planning', 'plan ready'].includes(run.phase);
   const joining = run.phase === 'building' && lead === 'working';
-  const over = ['accepted', 'kept'].includes(run.phase);
+  const over = ['accepted', 'partly', 'kept'].includes(run.phase);
   drawScene($('scene'), {
     workers: tasks.length || 1,
     tiles: {
@@ -719,7 +719,10 @@ const DOING = {
   starting: 'Getting ready', planning: 'NAME reads your project and makes a plan', 'plan ready': 'The plan is ready', building: 'The workers build', testing: 'Your tests run on the combined work',
   reviewing: 'NAME checks the combined work', 'checking the goal': 'An agent checks your goal', 'your review': 'The result is ready',
 };
-const CLOSED = { accepted: 'Accepted', kept: 'Kept as a branch', discarded: 'Discarded', reviewed: 'Reviewed', stopped: 'Stopped', failed: 'Failed' };
+const CLOSED = { accepted: 'Accepted', partly: 'Used in part', kept: 'Kept as a branch', discarded: 'Discarded', reviewed: 'Reviewed', stopped: 'Stopped', failed: 'Failed' };
+
+/** How many parts of the plan are not finished. */
+const leftOf = (run) => (run.plan?.tasks ?? []).filter((task) => task.status !== 'done').length;
 
 const newReview = () => { mode = 'swarm'; again = true; draw(); toTop(); };
 const ownProject = (className = 'main') => h('button', { className, onclick: () => { again = false; toConnect = true; send('close', {}).catch(() => {}); } }, 'Now use my own project');
@@ -741,18 +744,18 @@ function drawWork(run) {
   const step = STEPS.findIndex(([, phases]) => phases.includes(run.phase));
   part($('title'), [run.job, run.phase, run.endedAt, view.agent.name], () => [
     h('h1', { className: 'job', title: run.job }, run.job.split('\n')[0]),
-    h('div', { className: 'progress' }, h('ol', { className: 'steps' }, STEPS.map(([title], index) => [run.fix && title === 'Build' ? 'Fix' : title]).map(([name], index) => h('li', { className: run.endedAt ? (run.phase === 'accepted' || run.phase === 'kept' ? 'past' : '') : index === step ? 'now' : index < step ? 'past' : '', 'aria-current': !run.endedAt && index === step ? 'step' : null }, name))),
+    h('div', { className: 'progress' }, h('ol', { className: 'steps' }, STEPS.map(([title], index) => [run.fix && title === 'Build' ? 'Fix' : title]).map(([name], index) => h('li', { className: run.endedAt ? (['accepted', 'partly', 'kept'].includes(run.phase) ? 'past' : '') : index === step ? 'now' : index < step ? 'past' : '', 'aria-current': !run.endedAt && index === step ? 'step' : null }, name))),
       h('span', {}, run.endedAt ? CLOSED[run.phase] : doing(run))),
   ]);
   part($('after'), [run.phase, run.note, run.endedAt, Object.keys(run.copies).length], () => [
-    run.note && h('p', { className: run.phase === 'failed' ? 'note bad' : run.phase === 'accepted' || run.phase === 'kept' ? 'good' : 'note' }, run.note),
+    run.note && h('p', { className: run.phase === 'failed' ? 'note bad' : run.phase === 'accepted' || (run.phase === 'kept' && !leftOf(run)) ? 'good' : 'note' }, run.note),
     run.endedAt && h('p', { className: 'row' },
       view.practice && ownProject(),
       run.fix && h('button', { className: view.practice ? '' : 'main', onclick: () => send('show', { id: run.fix.review }).catch(() => {}) }, 'Back to the report'),
       run.fix && h('button', { onclick: newReview }, view.practice ? 'Practise again' : 'Review again'),
       !run.fix && h('button', { className: view.practice ? '' : 'main', onclick: () => { mode = 'build'; again = true; $('job').value = view.job; draw(); toTop(); } }, view.practice ? 'Practice again' : 'Start another job'),
       !view.practice && h('button', { onclick: () => follow(run) }, 'Go on from this job'),
-      ['accepted', 'kept'].includes(run.phase) && h('button', { onclick: () => showPlace('repo') }, run.loose && run.phase === 'accepted' ? 'See the changes' : 'See the commits'),
+      ['accepted', 'partly', 'kept'].includes(run.phase) && h('button', { onclick: () => showPlace('repo') }, run.loose && run.phase !== 'kept' ? 'See the changes' : 'See the commits'),
       ['stopped', 'failed', 'kept'].includes(run.phase) && Object.keys(run.copies).length ? h('button', { onclick: () => send('resume', { id: run.id }).catch(() => {}) }, run.phase === 'kept' ? 'Review it again' : 'Continue this job') : null,
       run.phase === 'failed' && h('button', { onclick: () => { showPlace('help'); help.make(); } }, 'Report this problem')),
   ]);
@@ -893,6 +896,7 @@ let sideBySide = localStorage.getItem('diff') === 'two';
 function resultCard(run, ask) {
   const note = h('input', { 'aria-label': 'Change to the result', placeholder: 'Ask for a change' });
   const { tests, review, changes } = run;
+  const left = leftOf(run);
   return h('form', { className: ask ? 'ask' : 'ask past', onsubmit: (event) => { event.preventDefault(); if (note.value.trim()) answer(ask, { choice: 'change', note: note.value })(event); } },
     h('div', { className: 'asker' }, face('lead', ask ? 'needs you' : 'done', 52), h('div', {}, h('p', { className: ask ? 'warn' : 'muted' }, ask ? `${view.agent.name} checked the work` : 'The result'), h('h2', {}, ask ? run.fix ? 'Use this fix?' : ask.title : CLOSED[run.phase]))),
     h('p', {}, named(review.summary)),
@@ -908,8 +912,11 @@ function resultCard(run, ask) {
       check.items.length > 0 && h('ul', {}, check.items.map((item) => h('li', { className: item.level }, item.title, item.where && h('code', {}, item.where)))),
       check.more > 0 && h('p', { className: 'muted' }, `And ${check.more} more.`),
       h('small', {}, 'From a module. It informs you and does not stop the result.'))),
+    ask && left > 0 && h('p', { className: 'warn' }, `${left === 1 ? 'One part' : `${left} parts`} of the plan ${left === 1 ? 'is' : 'are'} not finished. If you use only what is finished, the work on the rest is removed.`),
     ask && h('p', { className: 'row' },
-      h('button', { type: 'button', className: 'main', onclick: answer(ask, { choice: 'accept' }) }, run.loose ? 'Put it in my files' : `Merge into ${run.target ?? 'your branch'}`),
+      left > 0 && h('button', { type: 'button', className: 'main', onclick: answer(ask, { choice: 'finish' }) }, left === 1 ? 'Try the missing part again' : 'Try the missing parts again'),
+      left > 0 ? h('button', { type: 'button', onclick: answer(ask, { choice: 'accept', partly: true }) }, 'Use only what is finished')
+        : h('button', { type: 'button', className: 'main', onclick: answer(ask, { choice: 'accept' }) }, run.loose ? 'Put it in my files' : `Merge into ${run.target ?? 'your branch'}`),
       h('button', { type: 'button', onclick: answer(ask, { choice: 'keep' }) }, 'Keep as a branch'),
       h('button', { type: 'button', className: 'danger', onclick: (event) => confirmDiscard(event, ask) }, 'Discard')),
     ask && run.loose && h('p', { className: 'muted' }, `The fix goes into your files, next to your own changes that you have not committed. ${NAME} commits nothing.`),

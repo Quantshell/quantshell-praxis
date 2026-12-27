@@ -76,13 +76,13 @@ const HINT = {
   plan: 'Enter to start, or type a change:',
   permission: 'Allow? y once, a for this whole job, Enter to refuse:',
   question: 'Your answer:',
-  review: 'a accept, k keep as a branch, x discard, or type a change:',
+  review: 'a accept, r try missing parts again, p use only the finished parts, k keep as a branch, x discard, or type a change:',
 };
 const READ = {
   plan: (text) => (text ? { note: text } : { start: true }),
   permission: (text) => ({ allow: /^(y|yes|a)$/i.test(text), always: /^a$/i.test(text) }),
   question: (text, ask) => ({ text: ask.options[Number(text) - 1] ?? text }),
-  review: (text) => (text === 'a' ? { choice: 'accept' } : text === 'x' ? { choice: 'discard' } : text === 'k' || !text ? { choice: 'keep' } : { choice: 'change', note: text }),
+  review: (text) => (text === 'a' ? { choice: 'accept' } : text === 'r' ? { choice: 'finish' } : text === 'p' ? { choice: 'accept', partly: true } : text === 'x' ? { choice: 'discard' } : text === 'k' || !text ? { choice: 'keep' } : { choice: 'change', note: text }),
 };
 
 function printAsk(ask, app) {

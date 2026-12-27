@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Made by build.mjs from the files in parts/ and example/. Change those, then run: node build.mjs -->
+<title>Stress test</title>
+<style>{{style}}</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Stress test</h1>
+  <p id="about"></p>
+  <label class="open">Open a recording<input id="files" type="file" multiple accept=".jsonl,.csv,.json"></label>
+</header>
+<p id="problem" role="alert" hidden></p>
+<main>
+  <div id="stage"><canvas id="comb" role="img" aria-label="A honeycomb with one cell for each wallet"></canvas><div id="one" hidden></div></div>
+  <aside id="numbers">
+    <p id="done"><b></b><span></span></p>
+    <dl id="counts"></dl>
+  </aside>
+</main>
+<footer>
+  <div class="row">
+    <button id="play">Play</button>
+    <span id="clock"></span>
+    <label>Speed <select id="speed"><option value="30">Whole test in 30 seconds</option><option value="120">Whole test in 2 minutes</option><option value="0">Real time</option></select></label>
+    <span id="block"></span>
+  </div>
+  <div id="line"><svg id="bars" preserveAspectRatio="none" aria-hidden="true"></svg><input id="seek" type="range" min="0" max="1000" value="0" step="any" aria-label="Moment in the test"></div>
+</footer>
+<script type="application/json" id="example">{{example}}</script>
+<script type="module">{{script}}</script>
+</body>
+</html>

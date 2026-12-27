@@ -29,7 +29,7 @@ In a swarm review, many small agents look at one thing: your changes, a commit, 
 
 1. Tick the findings that you want to settle. The important ones and those worth a look are ticked already, except where the second look says that the finding is wrong. You can add a line for the agents, for example what must stay as it is.
 2. Press **Fix**. A lead agent opens each place and plans the repairs, and workers make them. A finding can be wrong. Then the agents change nothing for it, and say why.
-3. Look at the result, and accept it, ask for a change, keep it as a branch, or discard it.
+3. Look at the result, and accept it, ask for a change, keep it as a branch, or discard it. If a part of the plan isn't finished, you can try that part again or use only what is finished.
 
 The report then shows which findings are fixed. **Save for later** keeps a finding in the list at the left.
 
@@ -77,9 +77,9 @@ Press a cell, a bee or the name of a comb to read more. **View** has three choic
 
 ## Modules
 
-A module adds tools for agents, a check of each result, or angles for a swarm review. It is a small folder, and Praxis itself does not change. Open **Modules**, look at what a module adds and may use, and turn it on. It runs behind a wall: no network, no access to your home folder or keys, and only the copy of the project that it asked for.
+A module adds tools for agents, a check of each result, angles for a swarm review, or a page of its own. It is a small folder, and Praxis itself does not change. Open **Modules**, look at what a module adds and may use, and turn it on. It runs behind a wall: no network, no access to your home folder or keys, and only the copy of the project that it asked for.
 
-**Make a module** opens a separate project with a guide and an example, where your agents can build one. The format is in [modules.md](modules.md), and `modules/loose-ends/` is a working example. In a terminal: `quantshell-praxis modules`.
+**Make a module** opens a separate project with a guide and an example, where your agents can build one. The format is in [modules.md](modules.md), and `modules/loose-ends/` is a working example. **Stress test**, under **Ready to add**, plays back a recorded load test on a honeycomb. In a terminal: `quantshell-praxis modules`.
 
 ## What agents know, and jobs for later
 

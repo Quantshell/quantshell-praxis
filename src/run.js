@@ -11,7 +11,7 @@ import { findTestCommand, OLD_ROOT, projectState, stateRoot } from './config.js'
 import { putInFiles, snapshot } from './fix.js';
 import { Memory } from './memory.js';
 import {
-  addCopy, author, changes, commitAll, currentBranch, diff, git, head, removeCopy, uncommitted,
+  addCopy, author, changes, clearLeftover, commitAll, currentBranch, diff, git, head, removeCopy, uncommitted,
 } from './git.js';
 import { Hub } from './hub.js';
 import { fromCommit, kindOf, share } from './looks.js';
@@ -147,14 +147,19 @@ export class Run extends EventEmitter {
     if (!this.state.base) await this.prepare();
     else await abandonMerge(this.state.copies.combined); // a stop can come in the middle of a merge
     if (!this.state.plan) await this.makePlan();
-    if (!this.state.review) {
-      await this.build();
-      await this.check();
-      await this.leadReview(prompts.reviewPrompt(this.state.job, this.state.base, this.state.plan.tasks, this.state.tests, this.state.checks, this.state.fix));
-    }
+    if (!this.state.review) await this.buildAndReview();
     if (!this.state.goal?.why) await this.reachGoal();
     await this.decide();
   }
+
+  async buildAndReview() {
+    await this.build();
+    await this.check();
+    await this.leadReview(prompts.reviewPrompt(this.state.job, this.state.base, this.state.plan.tasks, this.state.tests, this.state.checks, this.state.fix));
+  }
+
+  /** The parts of the plan that failed. A result without them is never "accepted". */
+  get unfinished() { return this.state.plan?.tasks.filter((task) => task.status !== 'done') ?? []; }
 
   async prepare() {
     const { state } = this;
@@ -182,7 +187,15 @@ export class Run extends EventEmitter {
 
   async copy(name, branch, from) {
     mkdirSync(join(this.folder, 'copies'), { recursive: true });
-    const copy = await addCopy(this.project, join(this.folder, 'copies', name), branch, from);
+    // A crash can leave a copy that this job does not know. If it could hold work, it stays, and the new one gets another name.
+    let place = join(this.folder, 'copies', name);
+    let own = branch;
+    for (let n = 2; !await clearLeftover(this.project, place, own, from); n += 1) {
+      this.log('note', { text: `An older copy is still there, so it was left alone: ${own}` });
+      place = join(this.folder, 'copies', `${name}-${n}`);
+      own = `${branch}-again-${n}`;
+    }
+    const copy = await addCopy(this.project, place, own, from);
     // Installed packages are not in git. Agents can read them through a link but not change them.
     for (const link of LINKED) {
       if (!existsSync(join(this.project, link)) || existsSync(join(copy.path, link))) continue;
@@ -197,6 +210,7 @@ export class Run extends EventEmitter {
       copy.links.push(GIVEN);
     }
     this.state.copies[name] = copy;
+    this.save(); // at once, before an agent works in it
     this.changed();
     return copy;
   }
@@ -225,11 +239,12 @@ export class Run extends EventEmitter {
   async build() {
     this.phase('building');
     const { tasks } = this.state.plan;
-    for (const task of tasks) if (task.status !== 'done') task.status = 'waiting';
+    for (const task of tasks) { if (task.status !== 'done') task.status = 'waiting'; delete task.error; }
     const running = new Map();
     let turn = 0;
     const ready = (task) => task.status === 'waiting' && task.after.every((n) => tasks[n - 1].status === 'done');
     for (;;) {
+      if (this.stopper.signal.aborted) await Promise.all(running.values()); // a copy that is being made must be noted first
       this.checkStopped();
       for (const task of tasks.filter(ready)) {
         if (running.size >= this.config.agents) break;
@@ -264,9 +279,10 @@ export class Run extends EventEmitter {
       await this.joining;
       task.status = 'done';
     } catch (error) {
-      task.status = 'failed';
-      task.error = error.message;
-      if (!(error instanceof Stopped)) this.log('task failed', { task: task.title, text: error.message, ...(error.git?.command && { git: error.git }) });
+      const stopped = this.stopper.signal.aborted; // then the part did not fail: it goes on with the job
+      task.status = stopped ? 'waiting' : 'failed';
+      if (!stopped) task.error = error.message;
+      if (!stopped) this.log('task failed', { task: task.title, text: error.message, ...(error.git?.command && { git: error.git }) });
     }
     this.changed();
   }
@@ -371,16 +387,30 @@ export class Run extends EventEmitter {
         this.state.changes = await changes(this.state.copies.combined, this.state.base);
         continue;
       }
+      const left = this.unfinished.length;
+      const missing = left ? ` ${left === 1 ? 'One part' : `${left} parts`} of the plan ${left === 1 ? 'is' : 'are'} not finished.` : '';
+      if (answer?.choice === 'finish' && left) {
+        Object.assign(this.state, { review: null, note: null });
+        if (this.state.goal) Object.assign(this.state.goal, { met: null, why: null });
+        await this.buildAndReview();
+        await this.reachGoal();
+        continue;
+      }
+      if (answer?.choice === 'accept' && left && !answer.partly) {
+        this.state.note = `Nothing changed in your project.${missing} Try again, or choose to use only what is finished.`;
+        this.log('note', { text: this.state.note });
+        continue;
+      }
       if (answer?.choice === 'accept') {
         const problem = await (merging = merging.catch(() => {}).then(() => this.accept()));
         if (problem?.again) { this.state.note = problem.again; this.log('note', { text: problem.again }); continue; }
         if (problem) { this.state.note = problem; this.log('note', { text: problem }); continue; }
-        await this.finish('accepted', this.state.loose ? 'The fix is in your files, next to your own changes. Nothing is committed yet.' : `The result is on ${this.state.target}.`);
+        await this.finish(left ? 'partly' : 'accepted', `${this.state.loose ? 'The fix is in your files, next to your own changes. Nothing is committed yet.' : `The result is on ${this.state.target}.`}${missing}`);
       } else if (answer?.choice === 'discard') {
         await this.cleanUp({ branches: true });
         await this.finish('discarded', 'The result was discarded. Your project is unchanged.');
       } else {
-        await this.finish('kept', `The result is on the branch ${this.state.branch}. Your own branch is unchanged.${this.state.loose ? ' That branch also holds the changes that you had not committed.' : ''}`);
+        await this.finish('kept', `The result is on the branch ${this.state.branch}. Your own branch is unchanged.${this.state.loose ? ' That branch also holds the changes that you had not committed.' : ''}${missing}`);
       }
       return;
     }
@@ -577,6 +607,7 @@ export class Run extends EventEmitter {
         if (error && !agent.result) agent.error = explain(error, program.name, agent.key);
         resolve();
       };
+      if (live.stopper.signal.aborted) { live.end('you stopped it'); return; } // while its tools were being opened
       live.session = program.start({
         role, readOnly: READS.includes(role), prompt, folder: copy.path, project: this.project, tools: tools.map((tool) => tool.name),
         instructions: prompts.instructions({ name, role, folder: copy.path, notes, own: name === 'lead' ? own : null, given: (this.state.given ?? []).map((file) => `${GIVEN}/${file}`) }),
@@ -596,8 +627,8 @@ export class Run extends EventEmitter {
     for (const { child } of live.servers) killGroup(child);
     this.live.delete(id);
     this.state.asks = this.state.asks.filter((ask) => ask.agent !== id);
-    live.session.end();
-    setTimeout(() => live.session.stop(), 3000).unref();
+    live.session?.end();
+    setTimeout(() => live.session?.stop(), 3000).unref();
     raw.end();
     agent.status = agent.result ? 'done' : 'stopped';
     agent.now = null;
@@ -1060,7 +1091,7 @@ export class Run extends EventEmitter {
   }
 }
 
-export const OVER = ['accepted', 'kept', 'discarded', 'reviewed', 'stopped', 'failed'];
+export const OVER = ['accepted', 'partly', 'kept', 'discarded', 'reviewed', 'stopped', 'failed'];
 export function listRuns(project) {
   const dir = join(projectState(project), 'runs');
   return readdirSync(dir).sort().reverse().flatMap((id) => {

@@ -76,7 +76,8 @@ async function tags(a) {
   await a.do('Reading src/index.js', 1.2);
   await a.write('src/tags.js', TAGS);
   await a.tool('send_message', { to: 'all', message: 'Tags are stored in book.tags as a list of lower-case words. The field is missing when a book has none.' });
-  await a.write('src/index.js', `${a.read('src/index.js')}export { addTag, booksWithTag } from './tags.js';\n`);
+  const line = "export { addTag, booksWithTag } from './tags.js';\n";
+  if (!a.read('src/index.js').includes(line)) await a.write('src/index.js', `${a.read('src/index.js')}${line}`);
   await a.write('test/tags.test.js', TAGS_TEST);
   await a.do('Running the tests', 1);
   await a.tool('run_tests');
@@ -94,14 +95,16 @@ const label = (corner, fill, ink, edge) => `<svg xmlns="http://www.w3.org/2000/s
 </svg>`;
 
 async function csv(a) {
-  await a.do('Reading src/text-export.js', 1.6);
+  const old = a.exists('src/text-export.js'); // a second job in the same project does not have it any more
+  if (old) await a.do('Reading src/text-export.js', 1.6);
   await a.write('src/csv.js', CSV);
   await a.do('Reading new messages', 0.8);
   await a.tool('check_messages');
   a.say('A book without tags has no tags field, so the export must accept that.');
-  const removed = await a.remove('src/text-export.js');
+  const removed = old && await a.remove('src/text-export.js');
   const index = a.read('src/index.js');
-  await a.write('src/index.js', `${removed ? index.replace(OLD_EXPORT, '') : index}export { toCsv } from './csv.js';\n`);
+  const line = "export { toCsv } from './csv.js';\n";
+  if (!index.includes(line)) await a.write('src/index.js', `${removed ? index.replace(OLD_EXPORT, '') : index}${line}`);
   await a.write('test/csv.test.js', CSV_TEST);
   await a.do('Running the tests', 1);
   await a.tool('run_tests');

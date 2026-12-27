@@ -1,0 +1,10 @@
+{
+  "praxis": 1,
+  "id": "stress-test",
+  "name": "Stress test",
+  "version": "1.0.0",
+  "description": "Plays back a recorded stress test on a honeycomb. Each cell is one wallet, and it fills when its transaction is in a block.",
+  "author": "Quantshell",
+  "license": "Apache-2.0",
+  "adds": { "view": { "title": "Stress test", "file": "view.html" } }
+}

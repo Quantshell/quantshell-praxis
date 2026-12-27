@@ -10,6 +10,7 @@ This is version 1 of the format. `modules/loose-ends/` is a complete example.
 | --- | --- |
 | `tools` | Tools that agents can use while they work. List every name. A tool that is not listed stays hidden. |
 | `check` | One tool that looks at the combined result before the person decides. Its findings show in the review. It informs and never blocks. |
+| `view` | A page of its own, with a `title` and a `file`, which the person opens under **Modules**. It needs no program. |
 | `reviews` | Angles for a swarm review: `for` is `code`, `document` or `design`, with a `title` and what to `ask`. These need no program. |
 
 A module can have 12 angles for each kind of review.
@@ -39,6 +40,16 @@ The operating system holds a module to this. The wall refuses everything, and th
 A module has no way to approve anything or to change a limit: those are in Praxis, which it cannot reach. If the wall does not work on a computer, modules with a program do not start there.
 
 Network and screen use are not in version 1, and a module's program is always for Node.
+
+## A page of its own
+
+`"view": { "title": "Stress test", "file": "view.html" }` adds a page. `modules/stress-test/` is an example. The file is one `.html` name in the module's folder, at most 6 MB, with its scripts, styles, pictures and fonts inside it.
+
+- The page runs in a closed frame and gets nothing from Praxis: no project, no job, no messages. To give it a file, the person picks one with a file button on the page.
+- Every ordinary web request is blocked. `test/view.test.js` has it try a request, an outside picture, a new window, a form and going to another address, in a real browser.
+- **One gap: WebRTC**, the way browsers connect to each other for calls. Praxis asks the browser to block it, but Chrome does not do that yet: in our test, packets got out. A page made to do harm could send out what you give it, but it still has nothing from Praxis. So give a page only files that you would give to its author.
+- It is shown only while the module is on and its files are the ones that you turned on.
+- Praxis adds `#look=light`, `#look=dark` or `#look=classic` to the address, and changes it when the person does.
 
 ## module.json
 

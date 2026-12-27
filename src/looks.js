@@ -34,11 +34,15 @@ export function openLooks() {
   return opening;
 }
 
-/** Give an address under which `read(path)` answers with a file's bytes, or null. */
-export async function share(read) {
+// The page of a module is one file and may load nothing at all, not even from this server.
+// Browsers do not follow the last word, webrtc, yet. docs/modules.md says what that means.
+const ALONE = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; webrtc 'block'";
+
+/** Give an address under which `read(path)` answers with a file's bytes, or null. With `alone`, a page can load nothing. */
+export async function share(read, { alone = false } = {}) {
   await openLooks();
   const key = randomBytes(18).toString('hex');
-  shares.set(key, read);
+  shares.set(key, { read, alone });
   return { base: `${origin}/${key}/`, end: () => shares.delete(key) };
 }
 
@@ -47,7 +51,7 @@ async function answer(request, response) {
   try {
     if (`http://${request.headers.host}` !== origin || !['GET', 'HEAD'].includes(request.method)) return refuse(403);
     const [, key, ...rest] = new URL(request.url, origin).pathname.split('/');
-    const read = shares.get(key);
+    const { read, alone } = shares.get(key) ?? {};
     const path = rest.map(decodeURIComponent).join('/');
     const bytes = read && path ? await read(path) : null;
     if (!bytes) return refuse(404);
@@ -55,7 +59,7 @@ async function answer(request, response) {
     const headers = {
       'Content-Type': TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Accept-Ranges': 'bytes',
       'Access-Control-Allow-Origin': '*', // a page without an origin of its own needs it for its modules and fonts
-      'Content-Security-Policy': `sandbox allow-scripts; default-src ${base} 'unsafe-inline' data: blob:; script-src ${base} 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'`,
+      'Content-Security-Policy': alone ? ALONE : `sandbox allow-scripts; default-src ${base} 'unsafe-inline' data: blob:; script-src ${base} 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'`,
     };
     // Safari asks for a recording in parts.
     const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');

@@ -22,6 +22,7 @@ import { BOOKSHELF, listRuns, makePracticeProject, OVER, Run } from './run.js';
 import { Schedule } from './schedule.js';
 import { earlierText } from './prompts.js';
 import { Memory } from './memory.js';
+import { share } from './looks.js';
 import { makeWorkshop, Modules } from './modules.js';
 import { cellsOf } from './places.js';
 import { FIRST_ANGLES } from './angles.js';
@@ -526,6 +527,7 @@ export class App extends EventEmitter {
     const modules = new Modules();
     if (name === 'pick') { folder = await pickFolder(); if (!folder) return { type: folder === undefined }; name = 'look'; }
     if (name === 'look') return { card: await modules.look(folder) };
+    if (name === 'open') return { page: await this.openView(id) };
     if (name !== 'list') {
       this.notBusy();
       if (name === 'add') modules.add(folder, mark);
@@ -535,6 +537,16 @@ export class App extends EventEmitter {
       this.emit('change');
     }
     return { list: modules.list(), offered: modules.offered() };
+  }
+
+  /** The address of a module's page. It gets nothing from here, and it ends when the module is off or changed. */
+  async openView(id) {
+    const module = new Modules().on().find((item) => item.id === id && item.adds.view);
+    if (!module) throw new Error('That page is not here. Turn its module on first.');
+    this.view_?.end();
+    const { view: { title, file } } = module.adds;
+    this.view_ = await share((path) => (path === file ? new Modules().page(id, module.mark) : null), { alone: true });
+    return { id, title, from: module.name, address: `${this.view_.base}${file}` };
   }
 
   /** What the modules add to the page. */

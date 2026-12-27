@@ -1,6 +1,6 @@
 {
   "name": "quantshell-praxis",
-  "version": "0.8.0-preview.18",
+  "version": "0.8.0-preview.20",
   "description": "Code review by swarm. Many small AI agents review your code, each alone and from its own angle. You choose what they fix, and you approve each fix.",
   "license": "Apache-2.0",
   "private": true,

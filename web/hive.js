@@ -68,7 +68,7 @@ export function hiveOf(view, run, { look, shown, leadStatus, workers, team, stat
   const now = runs.at(-1);
   const active = live && now?.status === 'working';
   const moved = new Set(run.joined ?? []);
-  const over = ['accepted', 'kept'].includes(run.phase);
+  const over = ['accepted', 'partly', 'kept'].includes(run.phase);
 
   tasks.forEach((task, i) => {
     const name = `worker-${task.id}`;
@@ -98,7 +98,7 @@ export function hiveOf(view, run, { look, shown, leadStatus, workers, team, stat
       for (const change of run.changes) files.set(change.file, { ...files.get(change.file), state: files.get(change.file)?.state ?? 'filled', added: change.added, removed: change.removed });
     }
     const conflict = active && now.role === 'review' && run.phase === 'building';
-    combs.push({ id: RESULT, title: 'Result', sub: run.phase === 'accepted' ? run.loose ? 'In your files' : `On ${run.target ?? 'your branch'}` : run.phase === 'kept' ? 'Kept as a branch' : run.tests ? (run.tests.passed ? 'Tests pass' : 'Tests fail') : run.phase === 'testing' ? 'Tests run' : 'All branches together', weight: 1, wanted: live && run.phase === 'your review',
+    combs.push({ id: RESULT, title: 'Result', sub: ['accepted', 'partly'].includes(run.phase) ? run.loose ? 'In your files' : `On ${run.target ?? 'your branch'}` : run.phase === 'kept' ? 'Kept as a branch' : run.tests ? (run.tests.passed ? 'Tests pass' : 'Tests fail') : run.phase === 'testing' ? 'Tests run' : 'All branches together', weight: 1, wanted: live && run.phase === 'your review',
       cells: [...files].map(([file, item]) => ({ key: file, ...item, state: over && item.state === 'filled' ? 'capped' : item.state, asks: conflict && now.at === file })) });
     if (!live || conflict || !['building'].includes(run.phase)) lead.comb = RESULT;
   }
