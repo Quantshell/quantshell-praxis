@@ -9,7 +9,7 @@ The module only shows a record. It does not run a test, and it makes nothing up:
 Press **Open a recording** and choose the files of one test together. Only the first is needed.
 
 - `events.jsonl`: one JSON object on each line, with `wallet` (a number), `event`, `t` (milliseconds since 1970) and, if known, `attempt`, `block` and `reason`. The events are `built`, `submitted`, `accepted`, `rejected`, `retried`, `in_block` and `gave_up`.
-- `blocks.csv`: `height` and `time_ms`, and if known `bytes`, `bytes_limit`, `our_script_memory`, `memory_limit`, `our_script_steps` and `steps_limit`.
+- `blocks.csv`: `height` and `time_ms`, and if known `bytes`, `bytes_limit`, `our_script_memory`, `memory_limit`, `our_script_steps` and `steps_limit`, or `total_fill_percent` for the share of the script steps.
 - `run.json`: words about the test. The page shows `title`, `what`, `network` and `note`.
 
 The record in `example/` is a real test of NEXUS, a test currency, on a private Cardano network. Its wallets are scripts.

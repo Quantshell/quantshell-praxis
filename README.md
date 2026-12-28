@@ -39,7 +39,7 @@ This works for code that you have not committed yet, too: the fix comes back as 
 - **Add modules** with tools, checks and review angles. Each one runs behind a wall, with no network and no access to your home folder.
 - **Give agents a job.** The same agents can also make a change that you describe.
 
-The [guide](docs/guide.md) describes each part.
+The [guide](docs/guide.md) describes each part. The [list of changes](CHANGELOG.md) says what is new.
 
 ## Start it
 
@@ -59,7 +59,7 @@ On a Mac, `git clone` works better than **Download ZIP**, because macOS blocks s
 
 ## Your accounts and keys
 
-Praxis starts each maker's own program, or uses your API key. It does not read or store your sign-ins. Each service has its own rules for tools like this one, so check them for your plan. This was our reading in December 2026:
+Praxis starts each maker's own program, or uses your API key. It does not read or store your sign-ins. Until you press **Use** for a service, Praxis only looks whether its program is on your computer, and asks it nothing. It also switches off the usage and crash reports that these programs send to their makers. What an agent reads and writes still goes to the service that you chose. Each service has its own rules for tools like this one, so check them for your plan. This was our reading in December 2026:
 
 | Service | What to know |
 | --- | --- |

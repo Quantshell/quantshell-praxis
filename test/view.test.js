@@ -139,10 +139,10 @@ test('in a real browser: a page reaches nothing, and the stress test plays', { t
   } finally { await browser.close(); web.close(); outside.close(); talk.close(); app.close(); }
 });
 
-// A made-up record: three wallets, two blocks. Wallet 3 is refused once.
+// A made-up record: three wallets, two blocks. Wallet 3 is refused once, and wallet 4 is prepared but never sends.
 const T = 1_000_000;
 const events = [
-  [1, 'submitted', 0, 1], [2, 'submitted', 0, 1], [3, 'submitted', 0, 1], [3, 'rejected', 200, 1, 'made up'], [1, 'accepted', 100, 1],
+  [1, 'built', -900, 1], [4, 'built', -800, 1], [1, 'submitted', 0, 1], [2, 'submitted', 0, 1], [3, 'submitted', 0, 1], [3, 'rejected', 200, 1, 'made up'], [1, 'accepted', 100, 1],
   [1, 'in_block', 5000, 1, null, 7], [2, 'in_block', 5000, 1, null, 7], [2, 'accepted', 5300, 1], [3, 'retried', 6000, 2], [3, 'accepted', 6100, 2], [3, 'in_block', 9000, 2, null, 8],
 ].map(([wallet, event, t, attempt, reason, block]) => JSON.stringify({ wallet, event, t: T + t, attempt, reason, block })).join('\n');
 const blocks = `height,time_ms,bytes,bytes_limit,our_script_steps,steps_limit\n7,${T + 5000},50,100,99,100\n8,${T + 9000},10,100,1,100\n9,${T + 99000},0,100,0,100\n`;
@@ -150,6 +150,8 @@ const blocks = `height,time_ms,bytes,bytes_limit,our_script_steps,steps_limit\n7
 test('stress test: every wallet has one state at each moment, and going back gives the same', () => {
   const recording = readRecording({ events, blocks, run: '{}' });
   assert.deepEqual(recording.blocks.map(({ height, count, used }) => [height, count, used[0].name]), [[7, 2, 'script steps'], [8, 1, 'size']]);
+  assert.equal(recording.together, true);
+  assert.equal(readRecording({ events: events.replace(`"t":${T}`, `"t":${T - 5000}`) }).together, false);
   const play = new Playback(recording);
   const at = (seconds) => { play.to(seconds); return [...play.state]; };
   assert.deepEqual(at(0.15), [2, 1, 1]);

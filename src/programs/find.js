@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+import { quiet } from './quiet.js';
 
 // An app that does not start from a terminal gets a short PATH, so add the usual install
 // folders at the end. Programs that the person's own PATH finds first stay first.
@@ -16,7 +17,7 @@ process.env.PATH = [process.env.PATH, ...more].filter(Boolean).join(delimiter);
 /** The version of an installed program, or null. `like` tells it from another program with the same name. */
 export function findProgram(command, like) {
   return new Promise((resolve) => {
-    execFile(command, ['--version'], { timeout: 15_000 }, (error, stdout) => {
+    execFile(command, ['--version'], { timeout: 15_000, env: quiet(command) }, (error, stdout) => {
       resolve(error || (like && !like.test(stdout)) ? null : { version: stdout.match(/\d+\.\d+[\w.-]*/)?.[0] ?? 'unknown' });
     });
   });
@@ -25,7 +26,7 @@ export function findProgram(command, like) {
 /** What a program prints, with its exit code. Null if it did not run. */
 export function ask(command, args) {
   return new Promise((resolve) => {
-    execFile(command, args, { timeout: 20_000 }, (error, out, err) => resolve(error && typeof error.code !== 'number' ? null : { code: error?.code ?? 0, text: `${out}\n${err}` }));
+    execFile(command, args, { timeout: 20_000, env: quiet(command) }, (error, out, err) => resolve(error && typeof error.code !== 'number' ? null : { code: error?.code ?? 0, text: `${out}\n${err}` }));
   });
 }
 

@@ -11,6 +11,8 @@ The [README](../README.md) says what Praxis is, how to start it, and what has be
 
 To start from any project in a terminal, run `npm link` once in this folder. Then run `quantshell-praxis` in the project. `quantshell-praxis check` tests the programs and the sandbox.
 
+Praxis finds the AI programs on your computer, and starts one for your account only after you choose it: press **Use** on the page, or run `quantshell-praxis use claude`. From then on it asks that program for your sign-in state and your allowance, at each start and every five minutes. **Stop using** ends this. Usage reports, crash reports and session traces to the makers are switched off for every program that Praxis starts, also with your own settings.
+
 Agents use your own accounts, so jobs use your allowance or your credit. Start with a small job.
 
 ## Review your code

@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findTestCommand, loadConfig, saveSetting, stateRoot } from './config.js';
+import { findTestCommand, isChosen, loadConfig, saveSetting, stateRoot } from './config.js';
 import { currentBranch, findProject, git, head, uncommitted } from './git.js';
 import { acceptAgent, loadAgent, saveAgent } from './profile.js';
 import { JOB } from '../practice/steps.js';
@@ -74,12 +74,24 @@ export class App extends EventEmitter {
     this.refreshAll();
   }
 
-  /** Whether a service can be used now, and what is missing if not. */
+  /** Use a service, or stop using it. Before the person chooses one, Praxis only looks whether its program is there. */
+  async use(id, on = true) {
+    if (!Object.hasOwn(programs, id)) throw new Error('Not found.');
+    saveSetting('services', { [id]: on });
+    this.config = loadConfig(this.options.config);
+    const service = this.services.find((item) => item.id === id);
+    if (!service) return;
+    Object.assign(service, { chosen: isChosen(id, this.config), signedIn: null, allowance: null, checkedAt: null });
+    this.emit('change');
+    await this.refresh(id);
+  }
+
+  /** Whether a service can be used now, and what is missing if not. It starts the program only to read its version. */
   async look(program) {
     const key = keySource(program.id, this.config);
     const version = (await program.find())?.version ?? null;
     const missing = !version ? 'program' : program.keyOnly && !key ? 'key' : null;
-    return { key, version: missing ? null : version, missing };
+    return { key, version: missing ? null : version, missing, chosen: isChosen(program.id, this.config) };
   }
 
   problem(error) { this.problems = [...this.problems, { message: error.message, stack: error.stack }].slice(-5); }
@@ -275,10 +287,10 @@ export class App extends EventEmitter {
     for (const service of this.services) this.refresh(service.id);
   }
 
-  /** Ask one service's own program for the allowance that is left. */
+  /** Ask one service's own program for the allowance that is left. A service that the person did not choose is asked nothing. */
   async refresh(id) {
     const service = this.services.find((item) => item.id === id);
-    if (!service?.version || service.asking) return;
+    if (!service?.version || !service.chosen || service.asking) return;
     service.asking = true;
     try {
       const signedIn = service.key || !programs[id].signedIn ? null : await programs[id].signedIn();
@@ -292,8 +304,8 @@ export class App extends EventEmitter {
     }
   }
 
-  /** The services that can work now. A program that has not said if it is signed in counts as ready. */
-  get installed() { return this.services.filter((service) => service.version && service.signedIn !== false).map((service) => service.id); }
+  /** The services that the person chose and that can work now. A program that has not said if it is signed in counts as ready. */
+  get installed() { return this.services.filter((service) => service.version && service.chosen && service.signedIn !== false).map((service) => service.id); }
 
   warnings(ids) {
     return this.services.filter((service) => ids.includes(service.id)).flatMap((service) => (service.allowance ?? [])
@@ -425,6 +437,8 @@ export class App extends EventEmitter {
     let workers = ['practice'];
     if (!this.practice) {
       lead = config.lead ?? this.lead;
+      const found = this.services.filter((service) => service.version && !service.chosen);
+      if (!lead && found.length) throw new Error(`Choose an AI service first. On this computer: ${found.map((service) => service.name).join(', ')}. In a terminal: quantshell-praxis use ${found[0].id}`);
       if (!lead) throw new Error(`No AI service is ready. ${Object.values(programs).map((program) => program.signIn).join(' ')}`);
       workers = config.workers?.length ? config.workers : [lead];
       const missing = [lead, ...workers].filter((id) => !this.installed.includes(id));

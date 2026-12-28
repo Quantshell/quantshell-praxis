@@ -21,6 +21,7 @@ export const DEFAULTS = {
   browser: false, // let agents use a separate, empty browser; install it with "quantshell-praxis browser"
   screen: false, // let agents ask to use apps on your own screen; install it with "quantshell-praxis screen"
   notify: true, // a notice from the system when an agent needs you and you are not at the page
+  services: {}, // AI services that the person chose to use, for example { "claude": true }; the others are asked nothing
   inherit: false, // let agents use your own settings, skills, hooks and connectors
 };
 
@@ -99,6 +100,12 @@ export function saveSetting(group, changes) {
   mkdirSync(stateRoot(), { recursive: true, mode: 0o700 });
   writeFileSync(`${file}.new`, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
   renameSync(`${file}.new`, file);
+}
+
+/** Whether the person chose this service: on the page, with a key of their own, or by its name in the settings or a command. */
+export function isChosen(id, config) {
+  if (config.services[id] === false) return false;
+  return config.services[id] === true || Boolean(config.keys[id]) || config.lead === id || Boolean(config.workers?.includes(id));
 }
 
 /** The command that tests this project, or null. */

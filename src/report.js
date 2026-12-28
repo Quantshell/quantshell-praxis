@@ -90,7 +90,7 @@ export async function makeReport(app, page = {}) {
     `git: ${word(out.match(/\d[\w.]*/)?.[0] ?? 'not found')}`,
     `Sandbox: ${sandbox.works ? 'works' : `off, ${clean(sandbox.why)}`}`,
     ...(page.browser ? [`Browser: ${browserOf(page.browser)}, window ${word(page.size)}, view ${word(page.view)}`] : []),
-    ...section('AI services', app.services.filter((item) => item.version || item.missing === 'key').map((item) => `  ${item.name}: ${word(item.version ?? 'no key')}, ${item.key ? 'API key' : item.signedIn === false ? 'not signed in' : item.signedIn ? 'signed in' : 'sign-in not known'}${item.limited ? ', limit reached' : ''}`)),
+    ...section('AI services', app.services.filter((item) => item.version || item.missing === 'key').map((item) => `  ${item.name}: ${word(item.version ?? 'no key')}, ${!item.chosen ? 'not in use' : item.key ? 'API key' : item.signedIn === false ? 'not signed in' : item.signedIn ? 'signed in' : 'sign-in not known'}${item.limited ? ', limit reached' : ''}`)),
     ...section('The job on the page', run ? jobLines(run, run.failure?.stack) : []),
     ...section(`${NAME} ended by itself (${crash?.version === VERSION ? 'this version' : word(crash?.version)}, ${word(crash?.at)})`, crash ? errorLines(crash) : []),
     ...section('Errors since it was opened', errors.flatMap((error) => errorLines(error, known))),

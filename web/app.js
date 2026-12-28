@@ -181,7 +181,7 @@ const left = (row) => (past(row) ? 100 : Math.round(Math.max(0, 100 - row.used))
 
 function drawAllowance() {
   const minute = Math.floor(Date.now() / 60_000);
-  const known = view.services.filter((item) => item.version);
+  const known = view.services.filter((item) => item.version && item.chosen);
   part($('allowance'), [known, view.practice, minute], () => {
     if (!view.services.length) return view.practice ? h('p', { className: 'muted' }, 'Practice uses no AI service.') : null;
     if (!known.length) return h('button', { className: 'gauge low', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': 'services', onclick: openServices }, 'Connect an AI service');
@@ -203,19 +203,26 @@ function drawAllowance() {
   part($('services'), [view.services, minute], () => [
     h('h2', {}, 'Your AI services'),
     ...view.services.map((item) => h('section', {},
-      h('h3', {}, item.name, h('span', { className: item.signedIn === false ? 'warn' : item.version ? 'good' : 'muted' }, item.signedIn === false ? 'Not signed in' : item.version ? (item.key ? 'API key' : item.allowance ? 'Connected' : 'Installed') : item.missing === 'key' ? 'Needs a key' : 'Not installed')),
+      h('h3', {}, item.name, h('span', { className: item.signedIn === false ? 'warn' : item.version && item.chosen ? 'good' : 'muted' }, item.signedIn === false ? 'Not signed in' : item.version && !item.chosen ? 'Not in use' : item.version ? (item.key ? 'API key' : item.allowance ? 'Connected' : 'Installed') : item.missing === 'key' ? 'Needs a key' : 'Not installed')),
       item.limited && h('p', { className: 'warn' }, item.limited.resetsAt ? `The limit is reached until ${when(item.limited.resetsAt)}.` : 'The limit is reached.'),
       ...(item.allowance ?? []).map((row) => h('div', { className: `limit${left(row) <= 20 ? ' low' : ''}` },
         h('span', {}, row.name), h('meter', { min: 0, max: 100, value: left(row), 'aria-label': `${item.name}, ${row.name}, left` }),
         h('strong', {}, `${left(row)}%`), h('small', {}, past(row) ? 'reset, checking' : row.resetsAt ? `resets ${when(row.resetsAt)}` : ''))),
       item.signedIn === false && steps(item),
-      item.version && !item.allowance && item.signedIn !== false ? h('p', { className: 'muted' }, item.id === 'nvidia' ? 'NVIDIA does not report an allowance for its keys.' : item.key ? 'A key is paid by use, so it has no allowance.' : !item.reports ? `${item.name} does not report its allowance to other programs. See it in ${item.name} itself.` : item.checkedAt ? 'It did not report an allowance now.' : 'Checking the allowance.') : null,
+      item.version && !item.chosen && useIt(item),
+      item.version && item.chosen && !item.allowance && item.signedIn !== false ? h('p', { className: 'muted' }, item.id === 'nvidia' ? 'NVIDIA does not report an allowance for its keys.' : item.key ? 'A key is paid by use, so it has no allowance.' : !item.reports ? `${item.name} does not report its allowance to other programs. See it in ${item.name} itself.` : item.checkedAt ? 'It did not report an allowance now.' : 'Checking the allowance.') : null,
       item.used && h('p', { className: 'muted' }, `This job used ${count(item.used.tokens)} tokens${item.used.cost === null ? '' : `, $${item.used.cost.toFixed(2)} at API prices`}.`),
       !item.version && h('details', {}, h('summary', {}, 'Connect'), steps(item)),
-      item.version && !item.key ? h('details', {}, h('summary', {}, 'Use an API key instead'), h('p', { className: 'muted' }, 'Run this in a terminal. Your system keeps the key.'), command(`${view.command} key ${item.id}`)) : null)),
+      item.version && item.chosen && h('button', { type: 'button', className: 'quiet', onclick: () => send('use', { id: item.id, on: false }).catch(() => {}) }, `Stop using ${item.name}`),
+      item.version && item.chosen && !item.key ? h('details', {}, h('summary', {}, 'Use an API key instead'), h('p', { className: 'muted' }, 'Run this in a terminal. Your system keeps the key.'), command(`${view.command} key ${item.id}`)) : null)),
     h('button', { className: 'pill', onclick: () => send('refresh', {}) }, 'Check again'),
   ]);
 }
+const useIt = (item) => [
+  h('p', { className: 'muted' }, `${item.name} is on this computer. ${NAME} asks it nothing until you use it. Then it reads your sign-in state, your allowance and the list of models.`),
+  item.caution && h('p', { className: 'muted' }, item.caution),
+  h('p', { className: 'row' }, h('button', { type: 'button', className: 'main', onclick: () => { found = null; send('use', { id: item.id }).catch(() => {}); } }, `Use ${item.name}`)),
+];
 const openServices = (event) => toggle($('services'), event.currentTarget);
 
 const VIBE = 'curl -LsSf https://mistral.ai/vibe/install.sh | bash';
@@ -242,7 +249,7 @@ const toAdd = () => [...view.services].sort((a, b) => Number(Boolean(b.version))
 const adding = () => toAdd().find(({ id }) => id === picked) ?? toAdd()[0];
 let found = null; // { id, text }: what the last check said about a service
 let checking = false;
-const usable = () => view.services.filter((item) => item.version && item.signedIn !== false);
+const usable = () => view.services.filter((item) => item.version && item.chosen && item.signedIn !== false);
 
 /** Look for the services again. `quiet` when the page does it by itself. */
 async function check(quiet) {
@@ -252,11 +259,11 @@ async function check(quiet) {
   try {
     await (quiet ? call('refresh', {}) : send('refresh', {}));
     const item = adding();
-    if (!quiet && item && !usable().length) found = { id: item.id, text: item.version ? `${item.name} is installed, but it is not signed in yet.` : item.missing === 'key' ? `The key for ${item.name} was not found yet.` : `${item.name} was not found yet. Look in the terminal for an error.` };
+    if (!quiet && item && !usable().length) found = { id: item.id, text: item.version && !item.chosen ? '' : item.version ? `${item.name} is installed, but it is not signed in yet.` : item.missing === 'key' ? `The key for ${item.name} was not found yet.` : `${item.name} was not found yet. Look in the terminal for an error.` };
   } catch { /* the banner says why, or the next check does */ } finally { checking = false; draw(); }
 }
 // The person does the steps in a terminal, so look again when they come back, and now and then.
-const lookFor = () => { if (view && !view.practice && !document.hidden && view.services.length && !usable().length) check(true); };
+const lookFor = () => { if (view && !view.practice && !document.hidden && view.services.length && !usable().length && !view.services.some((item) => item.version && !item.chosen)) check(true); };
 setInterval(lookFor, 20_000);
 addEventListener('focus', lookFor);
 
@@ -265,10 +272,10 @@ function connectCard() {
   const said = found?.id === item.id ? found.text : null;
   return h('section', { className: 'card connect' },
     h('div', { className: 'switch', role: 'group', 'aria-label': 'AI service' }, toAdd().map(({ id, name }) => h('button', { type: 'button', 'aria-pressed': String(id === item.id), onclick: () => { picked = id; draw(); } }, name))),
-    h('p', {}, h('strong', {}, 'You need: '), NEEDS[item.id]),
+    ...(item.version && !item.chosen ? useIt(item) : [h('p', {}, h('strong', {}, 'You need: '), NEEDS[item.id]),
     h('p', { className: 'muted' }, view.asApp ? 'Open Terminal for these steps. It is in your Applications folder, under Utilities.' : `Open a new Terminal window for these steps. Keep the one that ${NAME} opened, because closing it stops ${NAME}.`),
     steps(item),
-    h('p', { className: 'row' }, h('button', { type: 'button', className: 'main', disabled: checking, onclick: () => check() }, checking ? 'Checking' : 'Check now'), h('span', { role: 'status', className: said ? 'warn' : 'muted' }, said ?? 'This page also checks by itself.')));
+    h('p', { className: 'row' }, h('button', { type: 'button', className: 'main', disabled: checking, onclick: () => check() }, checking ? 'Checking' : 'Check now'), h('span', { role: 'status', className: said ? 'warn' : 'muted' }, said ?? 'This page also checks by itself.'))]));
 }
 
 // ---- The first page: choose a project ------------------------------------------------------
@@ -299,7 +306,7 @@ function drawWelcome() {
     ];
   });
   if (chosen?.type) $('path')?.focus();
-  part($('connect'), [view.services.map(({ id, version, missing, signedIn }) => [id, version, missing, signedIn]), known.length, picked, found, checking && !found], () => view.services.length > 0 && !known.length && [
+  part($('connect'), [view.services.map(({ id, version, missing, signedIn, chosen: used }) => [id, version, missing, signedIn, used]), known.length, picked, found, checking && !found], () => view.services.length > 0 && !known.length && [
     h('h2', {}, 'Connect an AI service for your own code'),
     h('p', { className: 'muted' }, 'One is enough. Choose one that you already have an account for. Agents use your account, and they send the parts of your project that they read to that service.'),
     connectCard(),
@@ -466,7 +473,7 @@ function drawHome() {
   $('start').hidden = mode !== 'build';
   $('swarm').hidden = mode === 'build';
   if (mode === 'swarm') swarm.drawForm($('swarm'), draw);
-  const installed = view.services.filter((item) => item.version && item.signedIn !== false);
+  const installed = view.services.filter((item) => item.version && item.chosen && item.signedIn !== false);
   const key = `${view.project} ${installed.map((item) => item.id)}`;
   const options = view.practice ? [{ id: 'practice', name: 'Scripted' }] : installed;
   if (filled !== key) {
@@ -507,9 +514,9 @@ function drawHome() {
   part($('screens'), [view.settings.screenInstalled, view.settings.addingScreen], () => (view.settings.screenInstalled
     ? h('label', { className: 'pick' }, h('input', { type: 'checkbox', checked: team.screen, onchange: (event) => { team.screen = event.target.checked; } }), 'Use apps on my screen', h('small', {}, 'You allow each app. An agent sees only that app.'))
     : [h('button', { type: 'button', disabled: view.settings.addingScreen, onclick: () => send('screen', {}).catch(() => {}) }, view.settings.addingScreen ? 'Adding screen control' : 'Add screen control'), h('small', {}, 'Downloads Cua Driver from GitHub. It stays off until you choose it for a job.')]));
-  const out = installed.length ? [] : view.services.filter((item) => item.version); // there, but not signed in
-  part($('needs'), [mode, installed.length, view.practice, out.map((item) => item.id), view.services.map((item) => item.missing), !installed.length && [picked, found, checking]], () => mode === 'swarm' && !view.practice && !installed.length && connectFirst(out, 'Connect an AI service before you start a review.'));
-  part($('notes'), [view.uncommitted, installed.length, view.practice, out.map((item) => item.id), view.services.map((item) => item.missing), !installed.length && [picked, found, checking]], () => {
+  const out = installed.length ? [] : view.services.filter((item) => item.version && item.chosen); // chosen, but not signed in
+  part($('needs'), [mode, installed.length, view.practice, out.map((item) => item.id), view.services.map((item) => [item.missing, item.chosen]), !installed.length && [picked, found, checking]], () => mode === 'swarm' && !view.practice && !installed.length && connectFirst(out, 'Connect an AI service before you start a review.'));
+  part($('notes'), [view.uncommitted, installed.length, view.practice, out.map((item) => item.id), view.services.map((item) => [item.missing, item.chosen]), !installed.length && [picked, found, checking]], () => {
     if (view.practice) return 'This is practice. The agents follow a script and use no AI, but the copies, the tests and your decisions are real.';
     if (!installed.length) return connectFirst(out, 'Connect an AI service before you make a plan.');
     return view.uncommitted ? `${plural(view.uncommitted, 'file')} ${view.uncommitted === 1 ? 'has' : 'have'} changes that you have not committed. Agents start from your last commit, so they will not see them.` : '';

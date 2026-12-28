@@ -26,6 +26,9 @@ export const SCRIPT = {
     [`${Q}screen_use`, () => ({ app: 'xterm', reason: 'Run a command.' })],
     [`${Q}screen_use`, () => ({ app: 'gnome-calculator', reason: 'Add two numbers.' })],
     [`${Q}screen`, (_dir, text) => ({ view: viewOf(text), actions: [{ click: { name: '7' } }, { click: { name: '+' } }, { click: { name: '5' } }] })],
+    // The calculator tells other programs its text late, one look behind for each click, so look more than once.
+    [`${Q}screen`, () => ({ wait_ms: 1000 })],
+    [`${Q}screen`, () => ({ wait_ms: 1000 })],
     [`${Q}screen`, () => ({ wait_ms: 1000 })],
     [`${Q}screen`, (_dir, text) => ({ view: viewOf(text), actions: [{ click: { name: 'Close' } }] })],
     [`${Q}screen_done`, () => ({})],

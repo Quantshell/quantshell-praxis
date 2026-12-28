@@ -71,6 +71,7 @@ export async function serve(app, port = 0) {
     edit: ({ job, ...change }) => app.job(job).edit(change),
     stop: ({ id }) => { app.stop(id); },
     refresh: () => app.lookAgain(),
+    use: ({ id, on }) => app.use(id, on !== false),
     choose: ({ path }) => app.choose(path),
     setup: ({ path }) => app.setUp(path),
     practice: () => app.openPractice(),

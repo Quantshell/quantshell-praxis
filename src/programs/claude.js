@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { killGroup } from '../sandbox.js';
 import { oneLine } from '../text.js';
 import { ask, findProgram } from './find.js';
+import { quiet } from './quiet.js';
 
 // Runs the unmodified `claude` program that the person has installed and signed in to.
 // This tool never reads, stores or passes on the sign-in.
@@ -105,7 +106,7 @@ export const claude = {
     const child = spawn('claude', args(spec), {
       cwd: spec.folder, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
       env: {
-        ...process.env, ...(spec.key ? { ANTHROPIC_API_KEY: spec.key } : {}),
+        ...quiet('claude'), ...(spec.key ? { ANTHROPIC_API_KEY: spec.key } : {}),
         MCP_TOOL_TIMEOUT: '7200000', // a person can take long to answer
       },
     });
@@ -138,7 +139,7 @@ export const claude = {
   allowance() {
     return new Promise((resolve) => {
       const child = spawn('claude', ['-p', '/usage', '--output-format', 'stream-json', '--verbose', '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence'],
-        { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+        { detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: quiet('claude') });
       const timer = setTimeout(() => killGroup(child), 30_000);
       let report = null;
       createInterface({ input: child.stdout }).on('line', (line) => {

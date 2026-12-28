@@ -24,21 +24,26 @@ export function readRecording({ events, blocks = '', run = '{}' }) {
     if (time === null || number(event.wallet) === null) throw new Error(`Line ${i + 1} needs a wallet and a time, t.`);
     return { wallet: Number(event.wallet), time, state: AFTER[event.event], attempt: number(event.attempt), block: number(event.block), why: event.reason ? String(event.reason).slice(0, 300) : null };
   });
-  const wallets = [...new Set(list.map((event) => event.wallet))].sort((a, b) => a - b);
+  // A wallet that was prepared but never sent anything is not part of the test.
+  const wallets = [...new Set(list.filter((event) => event.state !== IDLE).map((event) => event.wallet))].sort((a, b) => a - b);
   const place = new Map(wallets.map((wallet, i) => [wallet, i]));
   const sent = list.filter((event) => event.state === SENT || event.state === QUEUED || event.state === REFUSED).map((event) => event.time);
   if (!sent.length) throw new Error('No transaction was sent in this record.');
   const start = sent.reduce((a, b) => Math.min(a, b));
   // Two events in the same millisecond keep the order of the file.
-  const steps = list.map((event) => ({ ...event, at: (event.time - start) / 1000, cell: place.get(event.wallet) })).sort((a, b) => a.at - b.at);
+  const steps = list.filter((event) => place.has(event.wallet)).map((event) => ({ ...event, at: (event.time - start) / 1000, cell: place.get(event.wallet) })).sort((a, b) => a.at - b.at);
   const found = new Map();
   for (const step of steps) if (step.state === DONE && step.block !== null) found.set(step.block, (found.get(step.block) ?? 0) + 1);
   const chain = readCsv(blocks).map((row) => ({
     height: number(row.height), at: (number(row.time_ms) - start) / 1000, count: found.get(number(row.height)) ?? 0,
-    used: [['size', row.bytes, row.bytes_limit], ['script memory', row.our_script_memory, row.memory_limit], ['script steps', row.our_script_steps, row.steps_limit]].flatMap(([name, used, most]) => (number(used) !== null && number(most) ? [{ name, share: number(used) / number(most) }] : [])).sort((a, b) => b.share - a.share),
+    used: [['size', row.bytes, row.bytes_limit], ['script memory', row.our_script_memory, row.memory_limit], ['script steps', row.our_script_steps, row.steps_limit], ['script steps', row.total_fill_percent, 100]].flatMap(([name, used, most]) => (number(used) !== null && number(most) ? [{ name, share: number(used) / number(most) }] : [])).sort((a, b) => b.share - a.share),
   })).filter((block) => block.height !== null && Number.isFinite(block.at)).sort((a, b) => a.at - b.at);
   const last = steps.reduce((most, step) => Math.max(most, step.at), 0);
-  return { about, wallets, steps, blocks: chain.filter((block) => block.at >= 0 && block.at <= last + 1), length: last, start };
+  // "At once" is said only when every wallet sent its first transaction within a second.
+  const first = new Map();
+  for (const step of steps) if (step.state !== IDLE && !first.has(step.cell)) first.set(step.cell, step.at);
+  const together = [...first.values()].every((at) => at <= 1);
+  return { about, together, wallets, steps, blocks: chain.filter((block) => block.at >= 0 && block.at <= last + 1), length: last, start };
 }
 
 /** Moves through a recording. `to(seconds)` gives the steps that happened since the last call, or null after a jump back. */

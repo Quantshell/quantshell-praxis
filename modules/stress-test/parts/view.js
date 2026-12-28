@@ -28,7 +28,7 @@ function open(next) {
   const { wallets, blocks, about, length } = recording;
   shown = { level: new Float32Array(wallets.length), ripe: new Float32Array(wallets.length), flash: new Float32Array(wallets.length) };
   chosen = -1;
-  $('title').textContent = about.title ?? `${many(wallets.length)} wallets at once`;
+  $('title').textContent = about.title ?? `${many(wallets.length)} wallets${recording.together ? ' at once' : ''}`;
   $('about').textContent = [about.what, about.network, about.note].filter(Boolean).map((text) => text[0].toUpperCase() + text.slice(1)).join('. ');
   $('one').hidden = true;
   const most = Math.max(1, ...blocks.map((block) => block.count));

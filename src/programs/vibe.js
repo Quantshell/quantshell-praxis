@@ -58,7 +58,6 @@ export const nvidia = {
   find: () => findProgram('vibe-acp'),
   start: start((spec) => ({
     VIBE_HOME: join(stateRoot(), 'vibe-nvidia'), // apart from the person's own Vibe settings and sign-in
-    VIBE_ENABLE_TELEMETRY: 'false',
     NVIDIA_API_KEY: spec.key,
     VIBE_PROVIDERS: JSON.stringify([{ name: 'nvidia', api_base: process.env.NVIDIA_BASE_URL || NVIDIA.url, api_key_env_var: 'NVIDIA_API_KEY', backend: 'generic' }]),
     VIBE_MODELS: JSON.stringify({ nvidia: { name: spec.model || NVIDIA.model, provider: 'nvidia', alias: 'nvidia' } }),

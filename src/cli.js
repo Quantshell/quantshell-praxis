@@ -6,7 +6,7 @@ import { App } from './app.js';
 import { installBrowser } from './browser.js';
 import { keySource, removeKey, saveKey, VARIABLES } from './keys.js';
 import { changes, git, removeCopy } from './git.js';
-import { moveOldFolder, stateRoot } from './config.js';
+import { isChosen, loadConfig, moveOldFolder, saveSetting, stateRoot } from './config.js';
 import { closeInstance, endInstance, openInstance, rememberInstance } from './instance.js';
 import { keepCrash } from './report.js';
 import { keepSettings } from './update.js';
@@ -29,7 +29,8 @@ Many small agents review your code. You choose what they fix, and you approve ea
   quantshell-praxis                 open the page, with the project in this folder
   quantshell-praxis "the job"       give agents a job in the terminal; reviews are on the page
   quantshell-praxis practice        try it with scripted agents (no AI, no cost)
-  quantshell-praxis allowance       show what is left on each AI service
+  quantshell-praxis use SERVICE     use an AI service that is on this computer (see --remove)
+  quantshell-praxis allowance       show what is left on each AI service that you use
   quantshell-praxis key SERVICE     use your own API key for a service: claude, codex, grok, mistral or nvidia (see --env, --remove)
   quantshell-praxis browser         install the browser tool (Playwright, from npm)
   quantshell-praxis screen          install screen control (Cua Driver, from GitHub)
@@ -50,7 +51,7 @@ Many small agents review your code. You choose what they fix, and you approve ea
   --cost 5                 cost limit in US dollars, where the program reports a cost
   --tokens 2000000         token limit for a job, where no cost is reported
   --env                    with key: take the key from the environment, for example OPENAI_API_KEY
-  --remove                 with key: delete the key and use your signed-in account
+  --remove                 with use: stop using the service; with key: delete the key and use your signed-in account
   --test "npm test"        test command
   --goal "TEXT"            when the job is done; another agent checks it at the end
   --browser                let agents use a separate, empty browser
@@ -92,6 +93,7 @@ export async function main(argv) {
   if (command === 'browser') return console.log(`Installed ${await installBrowser()}. It needs Google Chrome. Use it with --browser, or choose it on the page.`);
   if (command === 'screen') return console.log(`Installed ${await installScreen()}. Use it with --screen, or choose it on the page.${process.platform === 'darwin' ? ` The first time, macOS asks you to allow Accessibility and Screen Recording for the app that runs ${NAME}, for example Terminal. You can turn both off again in System Settings, Privacy & Security.` : ''}`);
   if (command === 'key') return key(argument, values);
+  if (command === 'use') return use(argument, values);
   if (command === 'check' || command === 'allowance') return command === 'check' ? check(app) : allowance(app);
   if (command === 'report') {
     await app.open((await isProject(process.cwd())) ? process.cwd() : null);
@@ -208,12 +210,21 @@ async function key(id, { env, remove }) {
   for (const name of Object.keys(VARIABLES)) console.log(`  ${name.padEnd(8)}${from[keySource(name)] ?? (programs[name].keyOnly ? 'no key yet' : 'your signed-in account')}`);
 }
 
+async function use(id, { remove }) {
+  const { programs } = await import('./programs/index.js');
+  if (!Object.hasOwn(programs, id ?? '')) throw new Error(`Give a service: ${Object.keys(programs).join(', ')}.`);
+  saveSetting('services', { [id]: !remove });
+  console.log(remove ? `${NAME} does not use ${programs[id].name} now.` : `${NAME} uses ${programs[id].name} now. It asks the program for your sign-in state and your allowance.`);
+}
+
 async function services() {
   const { programs } = await import('./programs/index.js');
+  const config = loadConfig();
   return Promise.all(Object.values(programs).map(async (program) => {
     const version = (await program.find())?.version;
     const key = keySource(program.id);
-    return { ...program, version: program.keyOnly && !key ? null : version, needsKey: Boolean(version && program.keyOnly && !key), key, allowance: version && !key && program.allowance ? await program.allowance() : null };
+    const chosen = isChosen(program.id, config);
+    return { ...program, version: program.keyOnly && !key ? null : version, needsKey: Boolean(version && program.keyOnly && !key), key, chosen, allowance: version && chosen && !key && program.allowance ? await program.allowance() : null };
   }));
 }
 

@@ -72,6 +72,8 @@ test('a worker uses one app that the person allowed', { skip, timeout: 90_000 },
   assert.equal(worker.result?.summary, 'The calculator works.', worker.error);
   assert.deepEqual(asked.map((ask) => ask.title), ['Use gnome-calculator on your computer', 'One step in gnome-calculator'], 'numbers need no question, Close does');
   for (const text of ['xterm is never allowed', '7+5', 'did not allow these steps']) assert.ok(sent.includes(text), text);
+  const shown = [...sent.matchAll(/value=\\+"([^"\\]*)/g)].map(([, value]) => value);
+  assert.ok(shown.length && shown.every((value) => '7+5'.startsWith(value)), `the steps happened once and in order: ${shown}`);
   assert.equal(sign?.app, 'gnome-calculator', 'the page shows who uses the screen');
   assert.equal(app.run.state.screen, null, 'and stops when it ends');
   assert.ok(app.run.picture(worker.id).length > 1000);

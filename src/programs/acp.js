@@ -8,6 +8,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { createInterface } from 'node:readline';
 import { killGroup } from '../sandbox.js';
 import { clip, oneLine, plain } from '../text.js';
+import { quiet } from './quiet.js';
 import { NAME } from '../../web/name.js';
 import { VERSION } from '../version.js';
 
@@ -97,7 +98,7 @@ export function reader(spec, emit, calls = new Map()) {
  * servers (connectors to give in the session), tokens(result) }.
  */
 export function startAcp(program, spec, emit) {
-  const child = spawn(program.command, program.args, { cwd: spec.folder, detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: program.env });
+  const child = spawn(program.command, program.args, { cwd: spec.folder, detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: quiet(program.command, program.env) });
   const waiting = new Map();
   const calls = new Map();
   const queue = [];

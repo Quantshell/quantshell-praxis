@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline';
 import { killGroup } from '../sandbox.js';
 import { oneLine, plain } from '../text.js';
 import { ask, findProgram } from './find.js';
+import { QUIET_CODEX } from './quiet.js';
 import { NAME } from '../../web/name.js';
 import { VERSION } from '../version.js';
 
@@ -20,7 +21,7 @@ const withKey = () => ({
 });
 
 function server(raw = () => {}, key = null) {
-  const child = spawn('codex', ['app-server', ...OFF.flatMap((name) => ['--disable', name])], {
+  const child = spawn('codex', ['app-server', ...QUIET_CODEX, ...OFF.flatMap((name) => ['--disable', name])], {
     detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: key ? { ...process.env, [KEY]: key } : process.env,
   });
   const waiting = new Map();
@@ -161,7 +162,7 @@ export const codex = {
   },
 
   async signedIn() {
-    const answer = await ask('codex', ['login', 'status']);
+    const answer = await ask('codex', [...QUIET_CODEX, 'login', 'status']);
     return answer && /^not logged in/im.test(answer.text) ? false : answer && /^logged in/im.test(answer.text) ? true : null;
   },
 
