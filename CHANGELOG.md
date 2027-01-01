@@ -1,5 +1,14 @@
 # Changes
 
+## 0.8.0-preview.25
+
+This version repairs two security faults. Please update, above all on a Mac.
+
+- **On a Mac, an agent could approve its own requests.** A command in the sandbox could read the address of the page, which holds its secret, and reach the page. This included the project's tests, which an agent can write. Now a command sees nothing in the folder of Praxis except its own copy, and it cannot reach the page. On Linux, a command could read the address but not reach the page.
+- **Reviewers could read committed files that can hold secrets,** such as a committed `.env`, although the README said that they could not. Those files are now left out of their copy and of the difference that they read. An agent that builds still gets committed files as they were committed, but not your newer changes in such a file.
+- The browser of an agent never opens the page of Praxis.
+- The page connects again by itself after an error. Before, it stopped until you loaded it again.
+
 ## 0.8.0-preview.24
 
 Claude repaired real findings in a small project, and then reviewed the whole code of Praxis. This version repairs what both showed.

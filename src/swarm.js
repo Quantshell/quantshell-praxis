@@ -22,6 +22,7 @@ import { checkModels } from './config.js';
 import * as prompts from './prompts.js';
 import { computerHolds, LIMITED, Queue } from './queue.js';
 import { redact } from './redact.js';
+import { SECRET } from './repo.js';
 import { Run } from './run.js';
 import { readPage, sourceOf, SOURCES } from './sources.js';
 import { clip, oneLine, plain } from './text.js';
@@ -80,7 +81,7 @@ export class Swarm extends Run {
   async prepareSubject() {
     const { kind, file, text, data } = this.subject;
     const base = await head(this.project);
-    const now = await snapshot(this.project, this.folder, 'For a swarm review');
+    const now = await snapshot(this.project, this.folder, 'For a swarm review', { bare: true });
     const copy = await addView(this.project, join(this.folder, 'copies', 'view'), now);
     this.state.copies.view = copy;
     const put = (name, content) => {
@@ -89,7 +90,8 @@ export class Swarm extends Run {
       return `${PLACE}/${name}`;
     };
     const change = async (from, to, what) => {
-      const lines = await diff(this.project, from, to);
+      const names = (await git(this.project, ['diff', '--name-only', '--no-renames', '--ignore-submodules=all', '-z', from, to])).out.split('\0');
+      const lines = await diff(this.project, from, to, names.filter((name) => SECRET(name)));
       if (!lines.trim()) throw new Error(`There is nothing to review: ${what} is empty.`);
       return `${what}. The difference is in ${put('change.diff', lines)}. The project in this folder already has the change, so read the files around it where you need to.`;
     };

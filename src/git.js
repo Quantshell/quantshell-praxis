@@ -184,6 +184,7 @@ export async function changes(place, from, to = 'HEAD') {
   });
 }
 
-export async function diff(place, from, to = 'HEAD') {
-  return (await git(place, ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--ignore-submodules=all', from, to])).out;
+/** `without`: names of files to leave out. */
+export async function diff(place, from, to = 'HEAD', without = []) {
+  return (await git(place, ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--ignore-submodules=all', from, to, ...(without.length ? ['--', ':/', ...without.map((name) => `:(top,exclude,literal)${name}`)] : [])])).out;
 }

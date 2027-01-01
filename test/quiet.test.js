@@ -2,7 +2,7 @@
 // Every AI program here is a stand-in that notes its arguments and settings. No account is used.
 import { project } from './helpers.js';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -15,7 +15,7 @@ const NAMES = ['claude', 'codex', 'grok', 'vibe-acp'];
 for (const name of NAMES) {
   writeFileSync(join(bin, name), `#!/bin/sh
 said=$(env | grep -E '^[A-Z_]*(TELEMETRY|REPORTING|FEEDBACK|MONITORING)[A-Z_]*=')
-printf 'ARGS %s\\n%s\\nEND\\n' "$*" "$said" >> '${bin}/${name}.log' # one write, because two can run at once
+printf 'ARGS %s\\n%s\\nEND\\n' "$*" "$said" >> '${bin}/${name}.log'.$$ # a file for each start, because two can run at once
 case "$*" in
   --version) echo "${name} 1.2.3" ;;
   *"auth status"*) echo '{"loggedIn": true}' ;;
@@ -28,7 +28,7 @@ process.env.PATH = `${bin}:${process.env.PATH}`;
 for (const name of Object.keys(process.env)) if (/TELEMETRY|ERROR_REPORTING|_API_KEY$/.test(name)) delete process.env[name];
 
 /** Every start of a stand-in so far: { args, env }. */
-const starts = (name) => (!existsSync(join(bin, `${name}.log`)) ? [] : readFileSync(join(bin, `${name}.log`), 'utf8').split(/^END\n/m).filter(Boolean).map((text) => {
+const starts = (name) => readdirSync(bin).filter((file) => file.startsWith(`${name}.log.`)).flatMap((file) => readFileSync(join(bin, file), 'utf8').split(/^END\n/m).filter(Boolean).map((text) => {
   const [first, ...rest] = text.split('\n');
   return { args: first.slice(5), env: Object.fromEntries(rest.map((line) => [line.split('=')[0], line.slice(line.indexOf('=') + 1)])) };
 }));

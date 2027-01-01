@@ -3,6 +3,7 @@
 // computer from reading the project or answering permission requests.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { openedPage } from './instance.js';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
@@ -128,7 +129,8 @@ export async function serve(app, port = 0) {
     }
   });
   await new Promise((resolve, reject) => { server.once('error', reject).listen(port, '127.0.0.1', resolve); });
-  return { url: `http://127.0.0.1:${server.address().port}/#${secret}`, close: () => { server.close(); server.closeAllConnections(); } };
+  const closed = openedPage(server.address().port);
+  return { url: `http://127.0.0.1:${server.address().port}/#${secret}`, close: () => { closed(); server.close(); server.closeAllConnections(); } };
 }
 
 /** Send the whole state, at most ten times a second, whenever it changes. */

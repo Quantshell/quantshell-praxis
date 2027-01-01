@@ -1223,10 +1223,19 @@ function draw() {
 }
 
 async function listen() {
+  let troubled = false;
   for (;;) {
     try {
       const response = await fetch('api/events', { headers: { Authorization: `Bearer ${secret}` } });
-      if (!response.ok) { banner((await response.json()).error, true); return; }
+      if (!response.ok) {
+        const { error } = await response.json().catch(() => ({}));
+        banner(error ?? `${NAME} could not answer. This page tries again.`, true);
+        if (response.status === 401) return; // another start has another address, so this page cannot go on
+        await new Promise((resolve) => { setTimeout(resolve, 2000); });
+        troubled = true;
+        continue;
+      }
+      if (troubled) { troubled = false; banner(''); }
       if ($('banner').textContent.startsWith(`${NAME} is not`)) banner('');
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let rest = '';

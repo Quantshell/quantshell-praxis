@@ -8,6 +8,12 @@ import { stateRoot } from './config.js';
 const file = () => join(stateRoot(), 'open.json');
 const read = () => { try { return JSON.parse(readFileSync(file(), 'utf8')); } catch { return null; } };
 
+// An agent's command may reach servers on this computer, but never a page of Praxis: a yes there must come from the person.
+const mine = new Set();
+export const openedPage = (port) => { mine.add(port); return () => mine.delete(port); };
+/** The ports of the pages of Praxis: those of this process, and the one that the person opened. */
+export const pagePorts = () => [...new Set([...mine, Number(/^http:\/\/127\.0\.0\.1:(\d+)\//.exec(read()?.url ?? '')?.[1])])].filter(Boolean);
+
 /** The page that is open now: { url, version, jobs }, or null. Before 0.8.0-preview.14, a copy did not say the last two. */
 export async function openInstance() {
   const { url } = read() ?? {};

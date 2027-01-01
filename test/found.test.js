@@ -1,17 +1,25 @@
 // Faults that Praxis found in its own code, in its first large review with real agents.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { project } from './helpers.js';
-import { loadConfig, projectState } from '../src/config.js';
+import { git, project } from './helpers.js';
+import { App } from '../src/app.js';
+import { Browser } from '../src/browser.js';
+import { loadConfig, projectState, stateRoot } from '../src/config.js';
+import { snapshot } from '../src/fix.js';
+import { closeInstance, rememberInstance } from '../src/instance.js';
 import { Modules } from '../src/modules.js';
 import { explain } from '../src/programs/find.js';
 import { unfitFor } from '../src/programs/grok.js';
 import { Run } from '../src/run.js';
+import { checkSandbox, runCommand } from '../src/sandbox.js';
 import { Schedule } from '../src/schedule.js';
+import { serve } from '../src/server.js';
+import { Swarm } from '../src/swarm.js';
 
 const LOOSE = new URL('../modules/loose-ends/', import.meta.url).pathname;
 const run = (folder = project()) => new Run({ project: folder, job: 'x', config: loadConfig(), lead: 'practice', workers: ['practice'], practice: true });
@@ -99,4 +107,61 @@ test('a job that cannot be saved goes on, and is saved when that works again', {
 test('a Grok that does not keep to the allowed tools is refused', () => {
   for (const version of ['2.0.15', '2.1.0', '10.0.0']) assert.match(unfitFor(version), /cannot use Grok Build/);
   for (const version of ['0.9.1', '1.0.106', 'unknown']) assert.equal(unfitFor(version), null);
+});
+
+test('a command in the sandbox sees no address of the page, no logs of other jobs, and cannot reach the page', { timeout: 60_000 }, async (context) => {
+  const { works, why } = await checkSandbox();
+  if (!works) return context.skip(why);
+  const page = await serve(new App({}));
+  const other = createServer((_, response) => response.end('REACHED OTHER'));
+  await new Promise((done) => { other.listen(0, '127.0.0.1', done); });
+  context.after(() => { page.close(); other.close(); closeInstance(); });
+  rememberInstance(page.url);
+  const root = stateRoot();
+  const folder = join(root, 'some-project', 'runs', 'one', 'copies', 'worker');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'own.txt'), 'OWN FILE');
+  writeFileSync(join(root, 'some-project', 'runs', 'one', 'log.jsonl'), 'THE LOG');
+  const secret = page.url.split('#')[1];
+  const port = Number(new URL(page.url).port);
+  // The worst case: the command knows the secret from somewhere else.
+  const script = `const go = (host, port) => fetch('http://' + host + ':' + port + '/api/ping', { headers: { Authorization: 'Bearer ${secret}' }, signal: AbortSignal.timeout(3000) }).then(async (r) => r.status + ' ' + (await r.text()).slice(0, 40), () => 'blocked');
+    Promise.all(['127.0.0.1', 'localhost', '0.0.0.0', '[::1]', '[::ffff:127.0.0.1]'].map((host) => go(host, ${port}))).then(async (all) => console.log(JSON.stringify({ all, other: await go('127.0.0.1', ${other.address().port}) })));`;
+  writeFileSync(join(folder, 'try.mjs'), script);
+  const { output } = await runCommand(`cat own.txt; cat '${root}/open.json'; cat ../../log.jsonl; ls '${root}'; pwd; '${process.execPath}' try.mjs`, { folder, seconds: 30 });
+  assert.match(output, /OWN FILE/);
+  assert.ok(!output.includes(secret) && !output.includes('THE LOG'), output);
+  const seen = JSON.parse(output.split('\n').find((line) => line.startsWith('{"all"')));
+  assert.deepEqual([...new Set(seen.all)], ['blocked']);
+  if (process.platform === 'darwin') assert.match(seen.other, /REACHED OTHER/, 'other local servers still work');
+  // The same request from outside the sandbox works, so the test asks the right question.
+  assert.equal((await fetch(`http://127.0.0.1:${port}/api/ping`, { headers: { Authorization: `Bearer ${secret}` } })).status, 200);
+  await assert.rejects(new Browser({ ask: () => true }).allowed(`127.0.0.1:${port}`, page.url), /Only the person/);
+});
+
+test('reviewers get no committed file that can hold a secret, in the copy or in the difference', async () => {
+  const folder = project({ 'a.js': 'one\n', '.env': 'KEY=committed\n', 'deep/.env.local': 'KEY=deep\n', '.env.example': 'KEY=\n' });
+  writeFileSync(join(folder, 'a.js'), 'two\n');
+  writeFileSync(join(folder, '.env'), 'KEY=edited\n');
+  const place = mkdtempSync(join(tmpdir(), 'qsb-view-'));
+  const names = (commit) => git(folder, 'ls-tree', '-r', '--name-only', commit).split('\n');
+  const bare = await snapshot(folder, place, 'x', { bare: true });
+  assert.deepEqual(names(bare), ['.env.example', 'a.js']);
+  // A job that builds keeps the committed file, but not what the person changed in it.
+  const whole = await snapshot(folder, place, 'x');
+  assert.equal(git(folder, 'show', `${whole}:.env`), 'KEY=committed');
+  assert.equal(git(folder, 'show', `${whole}:a.js`), 'two');
+
+  const app = new App({ config: { lead: 'practice', workers: ['practice'] } });
+  await app.open(folder);
+  const job = new Swarm({ project: folder, config: loadConfig(), practice: true, lead: 'practice', workers: ['practice'], subject: { kind: 'change' }, angles: [{ title: 'Faults', ask: 'Find faults.' }], count: 1 });
+  mkdirSync(join(job.folder, 'copies'), { recursive: true });
+  job.subject = { kind: 'change' };
+  job.state.swarm = { parts: 1 };
+  await job.prepareSubject();
+  const view = job.state.copies.view.path;
+  const all = readdirSync(view, { recursive: true }).filter((name) => name !== '.git' && !lstatSync(join(view, name)).isDirectory());
+  assert.ok(all.some((name) => name.endsWith('change.diff')));
+  for (const name of all) assert.doesNotMatch(readFileSync(join(view, name), 'utf8'), /KEY=\w/, name);
+  app.close();
 });

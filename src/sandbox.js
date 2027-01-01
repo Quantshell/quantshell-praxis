@@ -9,6 +9,7 @@ import { homedir, platform } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { safeEnv } from './redact.js';
 import { stateRoot } from './config.js';
+import { pagePorts } from './instance.js';
 import { clip } from './text.js';
 
 const PRIVATE = ['.ssh', '.aws', '.gnupg', '.netrc', '.config/gh', '.config/gcloud', '.docker', '.kube',
@@ -16,25 +17,38 @@ const PRIVATE = ['.ssh', '.aws', '.gnupg', '.netrc', '.config/gh', '.config/gclo
 
 const quote = (path) => `"${path.replace(/[\\"]/g, '\\$&')}"`;
 
+/**
+ * Our own folder holds the address of the page with its secret, and the logs and copies of other agents.
+ * A command sees nothing of it except its own copy, its temporary folder and the Node that runs us.
+ */
+const ours = () => { const root = stateRoot(); return existsSync(root) ? realpathSync(root) : root; };
+const ownNode = (root) => { const home = dirname(dirname(realpathSync(process.execPath))); return home.startsWith(`${root}/`) ? [home] : []; };
+
 export function macProfile(folder, temp) {
+  const root = ours();
   return `(version 1)
 (allow default)
 (deny network*)
 (allow network-bind (local ip "localhost:*"))
 (allow network-inbound (local ip "localhost:*"))
 (allow network-outbound (remote ip "localhost:*"))
-(deny file-write*)
+${pagePorts().map((port) => `(deny network-outbound (remote ip "localhost:${port}"))\n`).join('')}(deny file-write*)
 (allow file-write* (subpath ${quote(folder)}) (subpath ${quote(temp)}) (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (subpath "/dev/fd"))
 (deny file-write* (literal ${quote(join(folder, '.git'))}) (subpath ${quote(join(folder, '.git'))}))
 (deny file-read* ${PRIVATE.map((name) => `(subpath ${quote(join(homedir(), name))})`).join(' ')})
+(deny file-read* (subpath ${quote(root)}))
+(allow file-read-metadata (subpath ${quote(root)}))
+(allow file-read* ${[folder, temp, ...ownNode(root)].map((path) => `(subpath ${quote(path)})`).join(' ')})
 (deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript") (literal "/bin/launchctl") (literal "/usr/bin/security") (literal "/usr/bin/crontab"))
 `;
 }
 
 function linuxArgs(folder, temp) {
+  const root = ours();
   const hide = PRIVATE.map((name) => join(homedir(), name)).filter(existsSync);
   return [
     '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--tmpfs', '/run',
+    ...(existsSync(root) ? ['--tmpfs', root, ...ownNode(root).flatMap((path) => ['--ro-bind', path, path])] : []),
     '--bind', folder, folder, '--bind', temp, temp,
     ...(existsSync(join(folder, '.git')) ? ['--ro-bind', join(folder, '.git'), join(folder, '.git')] : []),
     ...hide.flatMap((path) => (path.endsWith('.json') || path.endsWith('.netrc') ? ['--ro-bind', '/dev/null', path] : ['--tmpfs', path])),

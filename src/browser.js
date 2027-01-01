@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { stateRoot } from './config.js';
 import { safeEnv } from './redact.js';
+import { pagePorts } from './instance.js';
 import { killGroup } from './sandbox.js';
 import { clip, oneLine, plain } from './text.js';
 import { VERSION } from './version.js';
@@ -102,7 +103,7 @@ export class Browser {
     this.address = await this.where();
     if (!['about:blank', 'chrome-error://chromewebdata/'].includes(this.address)) {
       const now = site(this.address);
-      if (!now || !await this.allowed(now, this.address)) {
+      if (!now || !await this.allowed(now, this.address).catch(() => false)) {
         await this.request('tools/call', { name: 'browser_navigate', arguments: { url: 'about:blank' } });
         this.address = 'about:blank';
         throw new Error(`The page went to ${now ?? 'an address that is not a web site'}, and the person did not allow that.`);
@@ -114,6 +115,7 @@ export class Browser {
   }
 
   async allowed(host, address) {
+    if (isLocal(host) && pagePorts().includes(Number(host.split(':').at(-1)))) throw new Error('This is the page of Praxis. Only the person can use it.');
     if (this.sites.has(host)) return true;
     const yes = await this.ask({ title: 'Open a site in the browser', detail: host, reason: oneLine(address, 400) });
     if (yes) this.sites.add(host);

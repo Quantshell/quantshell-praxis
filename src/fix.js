@@ -13,16 +13,25 @@ import { clip, oneLine, plain } from './text.js';
 /** What a review can be about when its findings are places in the project. */
 export const FIXABLE = ['change', 'commit', 'branch', 'file', 'project'];
 
-/** The files as they are now, as a commit that is on no branch. The person's own index is not touched. Files that can hold a secret stay out. */
-export async function snapshot(project, folder, message, parent = null) {
+/**
+ * The files as they are now, as a commit that is on no branch. The person's own index is not touched.
+ * New files that can hold a secret stay out, and committed ones stay as they were committed.
+ * `bare`: for agents that only read, committed files that can hold a secret stay out too.
+ */
+export async function snapshot(project, folder, message, { parent = null, bare = false } = {}) {
   const base = await head(project);
   const index = join(folder, 'index');
   const env = { GIT_INDEX_FILE: index };
   try {
     await git(project, ['read-tree', base], { env });
     const { out } = await git(project, ['ls-files', '-z', '--others', '--exclude-standard']);
-    const secret = out.split('\0').filter((name) => SECRET(name)).map((name) => `:(top,exclude,literal)${name}`);
+    const edited = (await git(project, ['diff', '--name-only', '--no-renames', '--ignore-submodules=all', '-z', base])).out;
+    const secret = `${out}${edited}`.split('\0').filter((name) => SECRET(name)).map((name) => `:(top,exclude,literal)${name}`);
     await git(project, ['add', '-A', '--', ':/', ...secret], { env });
+    if (bare) {
+      const held = (await git(project, ['ls-files', '-z', '--full-name', ':/'], { env })).out.split('\0').filter((name) => SECRET(name));
+      if (held.length) await git(project, ['update-index', '-z', '--force-remove', '--stdin'], { env, input: `${held.join('\0')}\0` });
+    }
     const tree = (await git(project, ['write-tree'], { env })).out.trim();
     return (await git(project, [...(await author(project)), 'commit-tree', tree, '-p', parent ?? base, '-m', message])).out.trim();
   } finally { rmSync(index, { force: true }); }

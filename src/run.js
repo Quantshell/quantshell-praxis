@@ -556,7 +556,7 @@ export class Run extends EventEmitter {
   /** The person's own changes are not committed, so the fix goes into their files next to them. */
   async acceptLoose() {
     const { state } = this;
-    const now = await snapshot(this.project, this.folder, 'Your newest changes', state.now);
+    const now = await snapshot(this.project, this.folder, 'Your newest changes', { parent: state.now });
     const same = (await git(this.project, ['diff', '--quiet', '--ignore-submodules=all', state.now, now], { ok: [0, 1] })).code === 0;
     const result = await head(state.copies.combined);
     if (!same) {

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { stateRoot } from '../config.js';
 import { killGroup } from '../sandbox.js';
 import { oneLine } from '../text.js';
 import { ask, findProgram } from './find.js';
@@ -22,11 +23,11 @@ export function settings(spec) {
       enabled: true,
       autoAllowBashIfSandboxed: true, // commands inside the sandbox run; the rest ask
       credentials: { envVars: SECRETS.map((name) => ({ name, mode: 'deny' })) }, // commands do not see the keys
-      filesystem: { denyWrite: [join(spec.project, '.git')] },
+      filesystem: { denyWrite: [join(spec.project, '.git')], denyRead: [join(stateRoot(), 'open.json')] }, // the address of the page, with its secret
     },
     permissions: {
       ask: ASK_FIRST.flatMap((command) => [`Bash(${command})`, `Bash(${command} *)`]),
-      deny: ['Read(~/.ssh/**)', 'Read(~/.aws/**)', 'Read(~/.gnupg/**)', 'Read(~/.codex/**)', 'Read(~/.netrc)'],
+      deny: ['Read(~/.ssh/**)', 'Read(~/.aws/**)', 'Read(~/.gnupg/**)', 'Read(~/.codex/**)', 'Read(~/.netrc)', `Read(/${join(stateRoot(), 'open.json')})`],
     },
   };
 }
