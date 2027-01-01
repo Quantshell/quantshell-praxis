@@ -1,5 +1,9 @@
 # Changes
 
+## 0.8.0-preview.23
+
+- What agents write is easier to read. Code, bold text, headings and lists now look like that on the page, in place of their Markdown marks. What an agent asks permission for is still shown exactly as it is.
+
 ## 0.8.0-preview.22
 
 **Praxis can approve for you, if you want.** Choose it at the top of the page, or with `--approve`. At first it asks you about everything, as before.

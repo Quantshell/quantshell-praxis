@@ -13,7 +13,7 @@ import { NAME, WHAT } from '../web/name.js';
 import { VERSION } from './version.js';
 
 const FILES = Object.fromEntries([
-  ...['index.html', 'name.js', 'app.js', 'scene.js', 'hive.js', 'comb.js', 'bees.js', 'diff.js', 'repo.js', 'swarm.js', 'crowd.js', 'teams.js', 'modules.js', 'help.js', 'theme.css', 'font.css', 'style.css', 'look.js', 'colours.js', 'plex-sans.woff2', 'plex-mono-regular.woff2', 'plex-mono-semibold.woff2'].map((name) => [name, `../web/${name}`]),
+  ...['index.html', 'name.js', 'marks.js', 'app.js', 'scene.js', 'hive.js', 'comb.js', 'bees.js', 'diff.js', 'repo.js', 'swarm.js', 'crowd.js', 'teams.js', 'modules.js', 'help.js', 'theme.css', 'font.css', 'style.css', 'look.js', 'colours.js', 'plex-sans.woff2', 'plex-mono-regular.woff2', 'plex-mono-semibold.woff2'].map((name) => [name, `../web/${name}`]),
   ['animals.js', '../art/bees/animals.js'], ['crew.js', '../art/bees/crew.js'],
   ...['hive', 'comb', 'model', 'move', 'cats', 'vec'].map((name) => [`3d/${name}.js`, `../art/bees/3d/${name}.js`]),
   ['angles.js', '../src/angles.js'], ['logo.svg', '../art/logo/praxis-dark-32.svg'], ['logo-large.svg', '../art/logo/praxis-dark.svg'], ['logo-light-large.svg', '../art/logo/praxis-light.svg'], ['logo-light.svg', '../art/logo/praxis-light-32.svg'], ['icon.svg', '../art/logo/praxis-icon-16.svg'],

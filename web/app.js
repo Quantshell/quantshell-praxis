@@ -14,6 +14,7 @@ import { CHECKED } from './angles.js';
 import { swarmPage } from './swarm.js';
 import { helpPage } from './help.js';
 import { modulesPage } from './modules.js';
+import { marks } from './marks.js';
 import { NAME, SISTER } from './name.js';
 
 const secret = location.hash.slice(1) || sessionStorage.getItem('secret') || '';
@@ -121,6 +122,8 @@ const isLead = (name) => name === 'lead';
 const shown = (name) => (isLead(name) ? view.agent.name : name === 'the person' ? 'You' : name === 'all' ? 'everyone' : /^worker-\d+$/.test(name) ? crew(name)[0] : /^bee-\d+$/.test(name) ? beeName(name) : /^leader-\d+$/.test(name) ? `Leader of team ${name.split('-')[1]}` : /^check-\d+$/.test(name) ? `Second look ${name.split('-')[1]}` : name);
 /** Use the page's names in what agents say. */
 const named = (text) => String(text).replace(/\bworker-(\d+)\b/g, (name) => shown(name));
+/** What an agent wrote, without its Markdown marks. What it asks permission for stays exact. */
+const rich = (text) => marks(named(text)).map(([kind, piece]) => (kind ? h(kind, {}, piece) : piece));
 const service = (id) => view.services.find((item) => item.id === id)?.name ?? (id === 'practice' ? 'Scripted, no AI' : id);
 const look = (name) => (isLead(name) ? view.agent.look : crew(name)[1]);
 
@@ -141,7 +144,7 @@ setInterval(() => { if (!calm && view) document.querySelectorAll('.face').forEac
 
 const state = (status) => h('span', { className: 'state', 'data-status': status }, STATE[status] ?? status);
 
-const entries = (list) => list.map((item) => h('p', { className: item.kind }, named(item.text)));
+const entries = (list) => list.map((item) => h('p', { className: item.kind }, item.kind === 'text' ? rich(item.text) : named(item.text)));
 
 // ---- Things that open over the page --------------------------------------------------------
 
@@ -783,7 +786,7 @@ function drawWork(run) {
   part($('lists'), [run.todos, run.messages, run.approved, view.agent.name], () => [
     run.approved?.length ? h('section', {}, h('h2', {}, 'Approved for you'), h('ul', { className: 'approved' }, run.approved.map((step) => h('li', {}, h('strong', {}, step.title), step.detail && step.title !== 'Start the plan' && h('code', {}, step.detail), h('small', {}, step.agent ? shown(step.agent) : shown('lead')))))) : null,
     run.todos.length ? h('section', {}, h('h2', {}, 'To do'), h('ul', { className: 'todos' }, run.todos.map((todo) => h('li', { className: todo.status }, named(todo.text), h('small', {}, shown(todo.by)))))) : null,
-    run.messages.length ? h('section', {}, h('h2', {}, 'Messages'), run.messages.slice(-30).map((message) => h('p', {}, h('small', {}, `${shown(message.from)} to ${shown(message.to)}`), named(message.text)))) : null,
+    run.messages.length ? h('section', {}, h('h2', {}, 'Messages'), run.messages.slice(-30).map((message) => h('p', {}, h('small', {}, `${shown(message.from)} to ${shown(message.to)}`), rich(message.text)))) : null,
   ]);
 }
 
@@ -829,8 +832,8 @@ function drawWorkers(run) {
     drawPage(page, agent);
     part(top, [name, agent.status], () => [face(name, agent.status, 48), h('h3', {}, shown(name)), state(agent.status)]);
     const verdict = agent.result?.verdict;
-    part(task, [agent.task, verdict], () => (run.kind === 'swarm' && agent.role !== 'check' ? verdict ? `${verdict[0].toUpperCase()}${verdict.slice(1)}` : '' : agent.task ?? ''));
-    part(log, [agent.activity, agent.error, agent.result], () => [...entries(agent.activity), (agent.result?.summary ?? agent.result?.reason) && h('p', { className: 'done' }, named(agent.result.summary ?? `${CHECKED[agent.result.verdict]}. ${agent.result.reason}`)), agent.error && h('p', { className: 'bad' }, named(agent.error))]);
+    part(task, [agent.task, verdict], () => (run.kind === 'swarm' && agent.role !== 'check' ? verdict ? `${verdict[0].toUpperCase()}${verdict.slice(1)}` : '' : rich(agent.task ?? '')));
+    part(log, [agent.activity, agent.error, agent.result], () => [...entries(agent.activity), (agent.result?.summary ?? agent.result?.reason) && h('p', { className: 'done' }, rich(agent.result.summary ?? `${CHECKED[agent.result.verdict]}. ${agent.result.reason}`)), agent.error && h('p', { className: 'bad' }, named(agent.error))]);
     part(foot, [agent.model, agent.program, agent.tokens, agent.cost, agent.activeMs], () => [
       h('span', {}, agent.model && agent.program !== 'practice' ? `${service(agent.program)}, ${agent.model}` : service(agent.program)),
       h('span', {}, `${agent.tokens ? `${count(agent.tokens)} tokens, ` : ''}${time(agent.activeMs)}`)]);
@@ -886,8 +889,8 @@ function drawAsks(run) {
 function planCard(ask, head) {
   const note = h('input', { 'aria-label': 'Change to the plan', placeholder: 'Ask for a change' });
   return h('form', { className: 'ask', onsubmit: (event) => { event.preventDefault(); if (note.value.trim()) answer(ask, { note: note.value })(event); } }, head,
-    h('p', {}, named(ask.plan.summary)),
-    h('ul', { className: 'plan' }, ask.plan.tasks.map((task) => h('li', {}, face(`worker-${task.id}`, 'idle', 40), h('div', {}, h('strong', {}, task.title), h('small', {}, `${shown(`worker-${task.id}`)}${task.after.length ? `, after ${task.after.map((n) => shown(`worker-${n}`)).join(' and ')}` : ''}`), h('p', {}, named(task.detail)))))),
+    h('p', {}, rich(ask.plan.summary)),
+    h('ul', { className: 'plan' }, ask.plan.tasks.map((task) => h('li', {}, face(`worker-${task.id}`, 'idle', 40), h('div', {}, h('strong', {}, rich(task.title)), h('small', {}, `${shown(`worker-${task.id}`)}${task.after.length ? `, after ${task.after.map((n) => shown(`worker-${n}`)).join(' and ')}` : ''}`), h('p', {}, rich(task.detail)))))),
     h('p', { className: 'row' }, h('button', { type: 'button', className: 'main', onclick: answer(ask, { start: true }) }, 'Start building'), note, h('button', {}, 'Change the plan')));
 }
 
@@ -918,10 +921,10 @@ function resultCard(run, ask) {
   return h('form', { className: ask ? 'ask' : 'ask past', onsubmit: (event) => { event.preventDefault(); if (note.value.trim()) answer(ask, { choice: 'change', note: note.value })(event); } },
     h('div', { className: 'asker' }, face('lead', ask ? 'needs you' : 'done', 52), h('div', {}, h('p', { className: ask ? 'warn' : 'muted' }, ask ? `${view.agent.name} checked the work` : 'The result'), h('h2', {}, ask ? run.fix ? 'Use this fix?' : ask.title : CLOSED[run.phase]))),
     ask && run.look && h('p', { className: 'note' }, `Praxis did not accept this by itself. ${run.look}`),
-    h('p', {}, named(review.summary)),
-    run.goal && h('p', { className: run.goal.met ? 'good' : 'note' }, h('strong', {}, run.goal.met ? 'Your goal is reached. ' : run.goal.met === false ? 'Your goal is not reached. ' : 'Your goal was not checked. '), named(run.goal.why ?? ''), h('small', {}, ` It is done when: ${run.goal.text}`)),
-    run.fix && h('details', { className: 'chosen' }, h('summary', {}, `You chose ${plural(run.fix.items.length, 'finding')}`), h('ul', {}, run.fix.items.map((item) => h('li', {}, item.title, item.where && h('code', {}, item.where))))),
-    review.concerns.length ? h('ul', { className: 'concerns' }, review.concerns.map((text) => h('li', {}, named(text)))) : null,
+    h('p', {}, rich(review.summary)),
+    run.goal && h('p', { className: run.goal.met ? 'good' : 'note' }, h('strong', {}, run.goal.met ? 'Your goal is reached. ' : run.goal.met === false ? 'Your goal is not reached. ' : 'Your goal was not checked. '), ...rich(run.goal.why ?? ''), h('small', {}, ` It is done when: ${run.goal.text}`)),
+    run.fix && h('details', { className: 'chosen' }, h('summary', {}, `You chose ${plural(run.fix.items.length, 'finding')}`), h('ul', {}, run.fix.items.map((item) => h('li', {}, ...rich(item.title), item.where && h('code', {}, item.where))))),
+    review.concerns.length ? h('ul', { className: 'concerns' }, review.concerns.map((text) => h('li', {}, rich(text)))) : null,
     h('ul', { className: 'facts' },
       h('li', { className: tests ? (tests.passed ? 'good' : 'bad') : '' }, tests ? (tests.passed ? 'Tests pass' : 'Tests fail') : 'No tests ran'),
       h('li', {}, plural(changes.length, 'changed file')),
@@ -1128,8 +1131,8 @@ addEventListener('keydown', (event) => { if (event.key === '.' && (event.metaKey
 // In the next picture, because drawing can change the size of the floor again.
 new ResizeObserver(() => requestAnimationFrame(() => { if (view) drawFloor(home() ? null : view.run); })).observe($('floor'));
 
-const swarm = swarmPage({ h, part, call, send, banner, plural, face, shown, left, when, time, view: () => view, giveJob: (text) => giveJob(text), openJob: (id) => send('show', { id }).catch(() => {}), begun: () => { again = false; draw(); } });
-const crowd = crowdPage({ h, part, call, send, face, time, count, plural, service, view: () => view, redraw: () => { if (view) draw(); } });
+const swarm = swarmPage({ h, rich, part, call, send, banner, plural, face, shown, left, when, time, view: () => view, giveJob: (text) => giveJob(text), openJob: (id) => send('show', { id }).catch(() => {}), begun: () => { again = false; draw(); } });
+const crowd = crowdPage({ h, rich, part, call, send, face, time, count, plural, service, view: () => view, redraw: () => { if (view) draw(); } });
 const home = () => !view.run || again;
 
 let lastStep = null;

@@ -37,7 +37,7 @@ export function linesOf(rows, { find = '', only = null, sort = 'need', team = nu
 
 const TITLE = (row) => (row.team ? `Team ${row.team}, ${row.title}` : 'Second looks');
 
-export function crowdPage({ h, part, call, send, face, time, count, plural, service, view, redraw }) {
+export function crowdPage({ h, rich, part, call, send, face, time, count, plural, service, view, redraw }) {
   const look = { find: '', only: null, sort: 'need', team: null };
   let chosen = null;
   let owner = null;
@@ -159,10 +159,10 @@ export function crowdPage({ h, part, call, send, face, time, count, plural, serv
       if (!whole) return h('p', { className: 'muted' }, 'Loading');
       const { result } = whole;
       return [
-        ...whole.activity.map((item) => h('p', { className: item.kind }, item.text)),
+        ...whole.activity.map((item) => h('p', { className: item.kind }, item.kind === 'text' ? rich(item.text) : item.text)),
         whole.error && h('p', { className: 'bad' }, whole.error),
-        result && row.kind === 'look' && [h('p', { className: 'done' }, `${VERDICT[result.verdict]}. ${result.summary}`), ...result.findings.map((item) => h('div', { className: 'found' }, h('strong', {}, item.title), h('p', {}, item.detail), item.where && h('code', {}, item.where)))],
-        result && row.kind === 'check' && h('p', { className: 'done' }, `${CHECKED[result.verdict]}. ${result.reason}`),
+        result && row.kind === 'look' && [h('p', { className: 'done' }, rich(`${VERDICT[result.verdict]}. ${result.summary}`)), ...result.findings.map((item) => h('div', { className: 'found' }, h('strong', {}, rich(item.title)), h('p', {}, rich(item.detail)), item.where && h('code', {}, item.where)))],
+        result && row.kind === 'check' && h('p', { className: 'done' }, rich(`${CHECKED[result.verdict]}. ${result.reason}`)),
         result && row.kind === 'leader' && h('p', { className: 'done' }, `Made ${plural(result.findings.length, 'entry').replace('entrys', 'entries')} for the main agent.`)].flat();
     });
   }

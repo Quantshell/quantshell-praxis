@@ -8,7 +8,7 @@ const STRENGTH = { high: 'Main point', medium: 'Also said', low: 'Detail' }; // 
 const LEVEL = { high: 'Important', medium: 'Worth a look', low: 'Small' };
 const number = (n) => n.toLocaleString('en');
 
-export function swarmPage({ h, part, call, send, banner, plural, face, shown, left, when, giveJob, openJob, view, time, begun }) {
+export function swarmPage({ h, rich, part, call, send, banner, plural, face, shown, left, when, giveJob, openJob, view, time, begun }) {
   const pick = { subject: 'change', file: '', text: '', upload: null, question: '', set: 'code', chosen: [], own: [], each: 1, parts: 1, atOnce: 4, limit: null, cost: null, services: null, models: { small: {}, strong: {} }, check: true };
   const own = () => pick.own.map(([title]) => title);
   const added = (set) => (view()?.modules?.reviews ?? []).filter((item) => item.for === set).map((item) => [item.title, item.ask, item.from]);
@@ -205,21 +205,21 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
       const { verdicts } = report;
       return h('section', { className: 'ask past report' },
         h('div', { className: 'asker' }, face('lead', 'done', 52), h('div', {}, h('p', { className: 'muted' }, report.merged ? `${view().agent.name} put the findings together` : 'Separate findings'), h('h2', {}, report.findings.length ? plural(report.findings.length, 'finding') : 'No findings'))),
-        report.summary && h('p', {}, report.summary),
+        report.summary && h('p', {}, rich(report.summary)),
         [report.why, report.limited, report.unchecked ? `${plural(report.unchecked, 'important finding')} did not get a second look.` : null].filter(Boolean).map((text) => h('p', { className: 'warn' }, text)),
         report.sources ? h('ul', { className: 'facts' }, h('li', {}, `${plural(report.sources.length, run.practice ? 'made-up page' : 'page')} read`), h('li', {}, `${plural(report.looked, 'agent')} finished`), h('li', { className: 'good' }, 'Each quote is in its page'), report.refused ? h('li', { className: 'warn' }, `${plural(report.refused, 'wrong quote')} refused`) : null)
           : h('ul', { className: 'facts' }, h('li', {}, `${plural(report.looked, 'agent')} finished`), h('li', { className: 'good' }, `${verdicts.ready} ready`), h('li', { className: 'warn' }, `${verdicts.work} needs work`), verdicts.unsure ? h('li', {}, `${verdicts.unsure} unsure`) : null),
         h('ol', { className: 'findings' }, report.findings.map((item, i) => h('li', { 'data-fixed': stateOf(run, i)?.done ? '' : null, 'data-level': !report.sources ? item.level : item.level === 'high' ? 'medium' : 'low' },
-          h('div', { className: 'row' }, fixes && !stateOf(run, i)?.done ? h('label', { className: 'choose' }, h('input', { type: 'checkbox', checked: choiceOf(run).numbers.has(i), disabled: Boolean(stateOf(run, i)), onchange: (event) => { choiceOf(run).numbers[event.target.checked ? 'add' : 'delete'](i); redraw(); } }), h('h3', {}, item.title)) : h('h3', {}, item.title), h('span', { className: 'level' }, (report.sources ? STRENGTH : LEVEL)[item.level])),
-          h('p', {}, item.detail), item.where && !report.sources && h('p', {}, h('code', {}, item.where)),
-          item.check && h('p', { className: 'second', 'data-verdict': item.check.verdict }, h('strong', {}, `Second look: ${CHECKED[item.check.verdict].toLowerCase()}`), ` ${item.check.reason}`),
+          h('div', { className: 'row' }, fixes && !stateOf(run, i)?.done ? h('label', { className: 'choose' }, h('input', { type: 'checkbox', checked: choiceOf(run).numbers.has(i), disabled: Boolean(stateOf(run, i)), onchange: (event) => { choiceOf(run).numbers[event.target.checked ? 'add' : 'delete'](i); redraw(); } }), h('h3', {}, rich(item.title))) : h('h3', {}, rich(item.title)), h('span', { className: 'level' }, (report.sources ? STRENGTH : LEVEL)[item.level])),
+          h('p', {}, rich(item.detail)), item.where && !report.sources && h('p', {}, h('code', {}, item.where)),
+          item.check && h('p', { className: 'second', 'data-verdict': item.check.verdict }, h('strong', {}, `Second look: ${CHECKED[item.check.verdict].toLowerCase()}`), ' ', ...rich(item.check.reason)),
           !item.check && item.level === 'high' && run.phase === 'checking' && h('p', { className: 'second' }, 'Waits for a second look'),
           item.sources ? quotes(item, report.sources) : h('details', {}, h('summary', {}, report.looked <= CROWD && h('span', { className: 'dots', 'aria-hidden': 'true' }, Array.from({ length: report.looked }, (_, i) => h('i', { className: i < item.by.length ? 'on' : '' }))), item.asked ? `${item.by.length} of the ${item.asked.of} agents that looked there said this${item.asked.parts > 1 ? `, in ${item.asked.parts} parts` : ''}` : `${item.by.length} of ${report.looked} agents said this`),
-            h('ul', {}, item.said.map((one) => h('li', {}, h('strong', {}, shown(one.agent)), h('p', {}, `${one.title}. ${one.detail}`))))),
+            h('ul', {}, item.said.map((one) => h('li', {}, h('strong', {}, shown(one.agent)), h('p', {}, rich(`${one.title}. ${one.detail}`)))))),
           fixes && stateOf(run, i) && h('p', { className: `fixed${stateOf(run, i).done ? ' good' : ''}` }, stateOf(run, i).words, h('button', { type: 'button', className: 'quiet', onclick: () => openJob(stateOf(run, i).id) }, 'See the fix')),
           !view().practice && h('p', { className: 'row' }, !fixes && h('button', { type: 'button', onclick: () => giveJob(asJob(item)) }, 'Make this a job'), h('button', { type: 'button', className: 'quiet', onclick: (event) => { const button = event.target; send('memory', { do: 'later', text: asJob(item) }).then(() => { button.disabled = true; button.textContent = 'Saved for later'; }).catch(() => {}); } }, 'Save for later'))))),
         ...(fixes && report.findings.some((_, i) => !stateOf(run, i)) ? fixBar(run, redraw) : []),
-        report.splits.length ? h('section', { className: 'splits' }, h('h2', {}, 'Where they do not agree'), report.splits.map((split) => h('div', {}, h('h3', {}, split.question), h('ul', {}, split.sides.map((side) => h('li', {}, h('p', {}, side.view), h('small', {}, report.sources ? plural(side.by.length, 'page') : names(side.by)))))))) : null,
+        report.splits.length ? h('section', { className: 'splits' }, h('h2', {}, 'Where they do not agree'), report.splits.map((split) => h('div', {}, h('h3', {}, rich(split.question)), h('ul', {}, split.sides.map((side) => h('li', {}, h('p', {}, rich(side.view)), h('small', {}, report.sources ? plural(side.by.length, 'page') : names(side.by)))))))) : null,
         report.sources && h('details', {}, h('summary', {}, `All ${plural(report.sources.length, 'page')}`), h('ol', { className: 'pages' }, report.sources.map((source) => h('li', {}, ...pageLine(source))))),
         h('p', { className: 'row' }, h('button', { type: 'button', onclick: async (event) => { const button = event.target; await navigator.clipboard.writeText(asText(run)); button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy the report'; }, 1500); } }, 'Copy the report')));
     });

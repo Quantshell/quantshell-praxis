@@ -6,7 +6,7 @@ Many small agents read your changes, a branch or the whole project. Each one wor
 
 Praxis runs on your computer, is free and open source, and works with Claude, Codex, Grok, Mistral and NVIDIA's models.
 
-*Status: preview. Not yet run with real AI models; see [what has been tested](#what-has-been-tested).*
+*Status: preview. Run only once with a real AI service, in one small review; see [what has been tested](#what-has-been-tested).*
 
 ![A review at work. Each bee is an agent, and each one looks from its own angle](docs/looking.png)
 
@@ -98,7 +98,8 @@ Quantshell Praxis does not read or store your sign-ins.
 
 | Part | Tested on | Still to do |
 | --- | --- | --- |
-| Reviews, fixes, building, restarts | Linux and a Mac, with scripted agents | Real AI models |
+| Reviews | Linux and a Mac, with scripted agents; one small review with Claude on a Mac | Large reviews with real AI, and every other service |
+| Fixes, building, restarts | Linux and a Mac, with scripted agents | Real AI models |
 | Claude Code, Codex, Grok Build, Mistral Vibe | Linux, the real programs with a test server | Real accounts; a Mac |
 | Sandbox, and the wall around modules | Linux and a Mac | |
 | Git and GitHub | Real git, and a stand-in for GitHub | A real GitHub account |

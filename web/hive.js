@@ -84,7 +84,7 @@ export function hiveOf(view, run, { look, shown, leadStatus, workers, team, stat
       state: moved.has(task.id) && ['filled', 'gone'].includes(state) ? 'moved' : working && agent.at === file && state !== 'filled' ? 'work' : agent && !working && state === 'planned' ? 'empty' : state,
       asks: agent?.status === 'needs you' && agent.at === file,
     }));
-    combs.push({ id: name, title: task.title, sub: agent ? shown(name) : agreed ? `Waits for ${task.after?.length ? task.after.map((n) => shown(`worker-${n}`)).join(' and ') : 'a free place'}` : 'In the plan', cells, weight: 1, wanted: agent?.status === 'needs you', failed: task.status === 'failed' });
+    combs.push({ id: name, title: task.title.replaceAll('`', ''), sub: agent ? shown(name) : agreed ? `Waits for ${task.after?.length ? task.after.map((n) => shown(`worker-${n}`)).join(' and ') : 'a free place'}` : 'In the plan', cells, weight: 1, wanted: agent?.status === 'needs you', failed: task.status === 'failed' });
     // A worker lives on its own branch once it has started. Before that it waits on the project's comb.
     bees.push({ id: name, coat: look(name), comb: agent ? name : MAIN, cell: working ? agent.at : null, doing: agent?.status === 'working' ? (agent.at ? 'work' : 'think') : 'rest', status: agent?.status ?? 'waiting', spot: agent ? [0.5, 0.8] : [...rest(i), 0] });
   });

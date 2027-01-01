@@ -484,6 +484,8 @@ article figure img { display: block; width: 100%; aspect-ratio: 16 / 10; max-hei
 .log { flex: 1; min-height: 0; overflow: auto; padding: 12px 18px; overflow-wrap: anywhere; }
 article .log { padding: 8px 16px; border-top: 1px solid var(--line); }
 .log p { white-space: pre-wrap; }
+.ask p:not(.row), .ask li { white-space: pre-line; }
+:is(.ask, .log) :is(p, h3, li) > code { overflow-wrap: anywhere; }
 .log p + p { margin-top: 8px; }
 .log .action { color: var(--soft); font-size: 14px; }
 .log .action::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 10px 2px 2px; border-radius: 50%; background: var(--dot); }
