@@ -1,0 +1,25 @@
+{
+  "praxis": 1,
+  "id": "smart-contracts",
+  "name": "Smart contracts",
+  "version": "1.0.0",
+  "description": "Twelve angles for a review of code that holds money on a blockchain. They fit Cardano and account-based chains. This is a first look, and no replacement for an audit.",
+  "author": "Quantshell",
+  "license": "Apache-2.0",
+  "adds": {
+    "reviews": [
+      { "for": "code", "title": "Who may act", "ask": "For each action, who must sign or agree, and is that really checked? Look for a missing signature check, an owner that the caller can choose, and an action that anyone can start." },
+      { "for": "code", "title": "Value in and out", "ask": "Add up everything that goes in and comes out for each action. Can someone take more than they put in, leave a debt, or keep a rest that belongs to others? Include fees, deposits and every kind of token." },
+      { "for": "code", "title": "One payment, counted twice", "ask": "Can one payment or one output satisfy two checks in the same transaction? Look at several scripts or several inputs of the same script together, and at calls that come back before the first one has ended." },
+      { "for": "code", "title": "Minting and burning", "ask": "Who can make or destroy tokens, and how many? Check the exact name and amount of each token, other tokens of the same policy in the same transaction, and a token that proves something but can be copied." },
+      { "for": "code", "title": "State after each step", "ask": "Is the whole next state checked, with every field, the address and the staking part, or only some of it? Can a step be skipped, repeated or done in another order?" },
+      { "for": "code", "title": "Unexpected input", "ask": "What does it do with data that is badly formed, missing, very large, negative or zero, and with outputs or tokens that a stranger sent to its address? Could any of these make it do the wrong thing?" },
+      { "for": "code", "title": "Stuck for ever", "ask": "Can money or state become impossible to move? Look for data that grows, limits on size, memory and steps, a list with no end, rubbish that a stranger adds, a lost key and a minimum amount that is not met." },
+      { "for": "code", "title": "Time", "ask": "Which checks depend on time or block height? Check both ends of each time range, open ranges, the exact last moment, and what a block maker can choose." },
+      { "for": "code", "title": "Prices from outside", "ask": "Where do prices and other facts come from? Check their age, their signer, their number of decimals, and whether someone can move a price inside one transaction and gain from it." },
+      { "for": "code", "title": "Numbers", "ask": "Look at each division, rounding and change of units. Who gains from the rounding, and can it be repeated many times? Check overflow, zero as a divisor and multiplication after division." },
+      { "for": "code", "title": "Keys and upgrades", "ask": "Who can change, pause or empty this after it is live? Name each key that can, what happens if one is lost or stolen, and what users are told about it." },
+      { "for": "code", "title": "Order and waiting", "ask": "Can someone who sees a transaction before it is final act first, copy it or block it? What happens when many people want to use the same state at once, and who can keep the others out?" }
+    ]
+  }
+}

@@ -57,6 +57,7 @@ Many small agents review your code. You choose what they fix, and you approve ea
   --browser                let agents use a separate, empty browser
   --screen                 let agents ask to use apps on your own screen
   --inherit                let agents use your own settings, skills, hooks and connectors
+  --approve safe           what Praxis approves for you: ask (nothing), safe (small steps) or good (also results that pass every rule)
   --yes                    start the plan without asking
   --terminal               stay in the terminal (practice)
   --choose                 choose the project on the page
@@ -66,7 +67,7 @@ Many small agents review your code. You choose what they fix, and you approve ea
 
 const OPTIONS = {
   lead: { type: 'string' }, workers: { type: 'string' }, model: { type: 'string', multiple: true }, agents: { type: 'string' }, minutes: { type: 'string' }, cost: { type: 'string' }, tokens: { type: 'string' }, env: { type: 'boolean' }, remove: { type: 'boolean' }, browser: { type: 'boolean' }, screen: { type: 'boolean' },
-  test: { type: 'string' }, inherit: { type: 'boolean' }, goal: { type: 'string' }, yes: { type: 'boolean' }, terminal: { type: 'boolean' },
+  test: { type: 'string' }, inherit: { type: 'boolean' }, goal: { type: 'string' }, yes: { type: 'boolean' }, approve: { type: 'string' }, terminal: { type: 'boolean' },
   'no-browser': { type: 'boolean' }, choose: { type: 'boolean' }, app: { type: 'boolean' }, port: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean' },
 };
 
@@ -76,7 +77,7 @@ export async function main(argv) {
   if (values.version) return console.log(VERSION);
   const config = {
     lead: values.lead, workers: values.workers?.split(',').map((name) => name.trim()).filter(Boolean), agents: values.agents,
-    minutesPerJob: values.minutes, costLimit: values.cost, tokenLimit: values.tokens, test: values.test, inherit: values.inherit, browser: values.browser, screen: values.screen,
+    minutesPerJob: values.minutes, costLimit: values.cost, tokenLimit: values.tokens, test: values.test, inherit: values.inherit, approve: values.approve, browser: values.browser, screen: values.screen,
     models: values.model && Object.fromEntries(values.model.map((text) => { const at = text.indexOf('='); if (at < 1) throw new Error('Give a model as SERVICE=NAME, for example --model codex=NAME.'); return [text.slice(0, at), text.slice(at + 1)]; })),
   };
   if (!process.env.QUANTSHELL_PRAXIS_HOME) moveOldFolder();

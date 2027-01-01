@@ -314,7 +314,7 @@ export class App extends EventEmitter {
   }
 
   /** `goal`: when it is done. `after`: the job that this one follows. `auto`: start the plan without asking. */
-  async start(job, { files, goal, after, auto, ...choices } = {}) {
+  async start(job, { files, goal, after, auto, timed, ...choices } = {}) {
     this.roomForJob();
     if (!after) await this.freshPractice(); // a job that follows another one stays in its project
     if (!this.project) throw new Error('Choose a project first.');
@@ -327,6 +327,7 @@ export class App extends EventEmitter {
       run.state.earlier = { id: after, job: oneLine(state.job, 200), text: earlierText({ ...state, phase: OVER.includes(state.phase) ? state.phase : 'stopped' }) };
     }
     run.state.auto = auto === true;
+    run.state.timed = timed === true;
     run.give(files);
     return this.follow(run);
   }
@@ -347,6 +348,16 @@ export class App extends EventEmitter {
   fixesOf(review) {
     const now = [...this.jobs.values()].map(({ state }) => state).filter((state) => state.fix).map(({ id, phase, fix }) => ({ id, phase, fix: { review: fix.review, numbers: fix.items.map((item) => item.number) } }));
     return [...now, ...(this.earlier ?? []).filter((item) => item.fix && !this.jobs.has(item.id))].filter((item) => item.fix.review === review).map(({ id, phase, fix }) => ({ id, phase, numbers: fix.numbers }));
+  }
+
+  /** What Praxis approves for the person. It counts at once, also for the jobs that run now. */
+  approve(level) {
+    const { approve } = loadConfig({ approve: String(level) }); // an unknown level stops here
+    saveSetting('approve', approve);
+    if (this.options.config) this.options.config.approve = undefined; // the newest choice counts, not the one from the start
+    this.config.approve = approve;
+    for (const run of this.jobs.values()) run.config.approve = approve;
+    this.emit('change');
   }
 
   /** Fill the form with the same models the next time. */
@@ -385,7 +396,7 @@ export class App extends EventEmitter {
   async startScheduled(list, item, shown) {
     const page = this.run;
     try {
-      const run = await this.start(item.job, { ...item.choices, auto: item.auto });
+      const run = await this.start(item.job, { ...item.choices, auto: item.auto, timed: true });
       list.ran(item.id, { run: run.state.id });
       if (!shown) this.run = page; // the person can be in the middle of something else
       if (!shown) this.tell(run, 'A scheduled job started');
@@ -476,7 +487,7 @@ export class App extends EventEmitter {
     // A Mac that nobody touches goes to sleep, which would stop the agents. This ends when we do.
     const awake = process.platform === 'darwin' && !run.state.practice ? spawn('/usr/bin/caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).on('error', () => {}) : null;
     run.once('over', () => awake?.kill());
-    this.finished = run.start().finally(() => { this.jobs.delete(run.state.id); this.earlier = null; this.fresh = 0; run.emit('over'); if (ENDS[run.state.phase]) this.tell(run, ENDS[run.state.phase]); this.emit('change'); });
+    this.finished = run.start().finally(() => { this.jobs.delete(run.state.id); this.earlier = null; this.fresh = 0; run.emit('over'); const end = run.state.byRule ? 'A result was accepted for you' : ENDS[run.state.phase]; if (end) this.tell(run, end); this.emit('change'); });
     run.on('ask', (ask) => this.tell(run, ask.kind === 'review' ? 'A result is ready' : 'An agent needs you'));
     this.emit('change');
     return run;
@@ -510,7 +521,7 @@ export class App extends EventEmitter {
       services: this.services.map(({ asking, ...service }) => ({ ...service, small: this.config.small[service.id] ?? programs[service.id].small ?? null, used: used[service.id] ?? null })),
       asApp: Boolean(this.asApp),
       warnings: this.warnings(run ? [run.lead, ...run.workers] : this.installed),
-      settings: { agents: this.config.agents, lead: this.lead, workers: this.config.workers ?? null, thinking: this.config.thinking, costLimit: this.config.costLimit, minutesPerJob: this.config.minutesPerJob, inherit: this.config.inherit, browser: this.config.browser, browserInstalled: browserInstalled(), addingBrowser: Boolean(this.addingBrowser), screen: this.config.screen, screenInstalled: screenInstalled(), addingScreen: Boolean(this.addingScreen), test: this.project && !this.practice ? this.config.test ?? findTestCommand(this.project) : null },
+      settings: { approve: this.config.approve, agents: this.config.agents, lead: this.lead, workers: this.config.workers ?? null, thinking: this.config.thinking, costLimit: this.config.costLimit, minutesPerJob: this.config.minutesPerJob, inherit: this.config.inherit, browser: this.config.browser, browserInstalled: browserInstalled(), addingBrowser: Boolean(this.addingBrowser), screen: this.config.screen, screenInstalled: screenInstalled(), addingScreen: Boolean(this.addingScreen), test: this.project && !this.practice ? this.config.test ?? findTestCommand(this.project) : null },
       uncommitted: this.changedFiles,
       jobs: [...this.jobs.values()].map(({ state }) => ({ id: state.id, job: state.job, kind: state.kind, phase: state.phase, asks: state.asks.length, screen: state.screen })),
       mostJobs: MOST_JOBS,

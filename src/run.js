@@ -6,6 +6,7 @@ import {
   appendFileSync, cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
+import { MOST_STEPS, safeStep, whyLook } from './approve.js';
 import { Browser, browserInstalled, startServer } from './browser.js';
 import { findTestCommand, OLD_ROOT, projectState, stateRoot } from './config.js';
 import { putInFiles, snapshot } from './fix.js';
@@ -18,6 +19,7 @@ import { fromCommit, kindOf, share } from './looks.js';
 import { abandonMerge, finishMerge, mergeBranch } from './merge.js';
 import { loadAgent } from './profile.js';
 import { readKey } from './keys.js';
+import { NAME } from '../web/name.js';
 import { explain } from './programs/find.js';
 import { crew } from '../art/bees/crew.js';
 import { writeLibrary } from '../practice/library.js';
@@ -62,6 +64,10 @@ export class Run extends EventEmitter {
       project, job: plain(job).trim(), practice, phase: 'starting', note: null, thinking: config.thinking,
       goal: null, // { text, met, why, tries }: when the person says the job is done
       auto: false, // start the plan without asking, for a scheduled job
+      timed: false, // the schedule started it, so the person always decides on the result
+      approved: [], // what Praxis approved by itself: { at, agent, title, detail }
+      look: null, // why the person must look at this result, when Praxis could have accepted it
+      byRule: false, // Praxis accepted the result, as the person chose
       fix, // { review, items }: the review and the findings that this job repairs
       loose: false, // it started from files that were not committed, so the result comes back as changes in the files
       earlier: null, // { id, job, text }: the job that this one follows
@@ -84,7 +90,8 @@ export class Run extends EventEmitter {
     // Jobs from before the folder was renamed hold its old path.
     const state = JSON.parse(readFileSync(file, 'utf8').replaceAll(`"${OLD_ROOT}/`, `"${stateRoot()}/`));
     const run = new this({ project, job: state.job, config, lead: state.lead, workers: state.workers, practice: state.practice });
-    run.state = { joined: [], ...state, asks: [], screen: null, note: null, endedAt: null, interrupted: false };
+    run.looked = Boolean(state.review); // a result that waited for the person still waits
+    run.state = { joined: [], approved: [], ...state, asks: [], screen: null, note: null, endedAt: null, interrupted: false };
     return run;
   }
 
@@ -226,7 +233,7 @@ export class Run extends EventEmitter {
       if (!agent.result) throw new Error(agent.error || 'The lead did not make a plan.');
       const plan = agent.result;
       this.phase('plan ready');
-      const answer = this.state.auto ? { start: true } : await this.ask({ kind: 'plan', title: 'Start this plan?', plan });
+      const answer = this.state.auto || this.approves('Start the plan', plan.summary) ? { start: true } : await this.ask({ kind: 'plan', title: 'Start this plan?', plan });
       if (answer?.start) {
         this.state.plan = { ...plan, tasks: plan.tasks.map((task) => ({ ...task, status: 'waiting' })) };
         this.log('plan', { plan });
@@ -349,6 +356,7 @@ export class Run extends EventEmitter {
     const agent = await this.agent('review', 'lead', prompt, combined, this.state.lead, this.repairs);
     const unfinished = this.state.plan.tasks.filter((task) => task.status === 'failed').map((task) => `Not done: ${task.title} (${task.error}).`);
     this.state.review = {
+      finished: Boolean(agent.result),
       summary: agent.result?.summary ?? `The lead did not finish its review. ${agent.error ?? ''}`.trim(),
       concerns: [...unfinished, ...(agent.result?.concerns ?? [])],
     };
@@ -372,10 +380,36 @@ export class Run extends EventEmitter {
     }
   }
 
+  /** Accept the result without the person, if they chose that and it passes every rule. It gets one try. */
+  async acceptByRule() {
+    if (this.looked || this.config.approve !== 'good') return false;
+    this.looked = true;
+    let why = await whyLook(this.state, this.state.copies.combined).catch((error) => `The rules could not be checked: ${oneLine(error.message, 200)}`);
+    // Newer work on the branch makes another result than the one that was checked.
+    if (!why) why = await (merging = merging.catch(() => {}).then(async () => {
+      this.checkStopped();
+      if (this.config.approve !== 'good') return 'You changed what Praxis approves.';
+      if (await uncommitted(this.project)) return 'You have changes that are not committed.';
+      if (await head(this.project) !== this.state.base) return `${this.state.target} got newer work while this job ran.`;
+      return this.accept();
+    }));
+    if (why) {
+      this.state.look = why;
+      this.log('note', { text: `This result needs you. ${why}` });
+      return false;
+    }
+    this.state.byRule = true;
+    this.log('permission', { title: 'Use this result', allowed: true, byRule: true });
+    await this.finish('accepted', `${NAME} accepted this result for you, and it is on ${this.state.target}. To undo it, open the repository page and reverse its commit.`);
+    return true;
+  }
+
   async decide() {
     for (;;) {
+      if (await this.acceptByRule()) return;
       this.phase('your review');
       const answer = await this.ask({ kind: 'review', title: 'Use this result?' });
+      this.state.look = null;
       if (answer?.choice === 'change' && answer.note?.trim()) {
         await this.leadReview(prompts.changePrompt(this.state.job, this.state.base, plain(answer.note)));
         await this.reachGoal();
@@ -981,11 +1015,23 @@ export class Run extends EventEmitter {
   }
 
   async approve(agent, { tool_name: tool, input }) {
-    const allowed = await this.permit(describeRequest(tool, input), agent);
+    const request = describeRequest(tool, input);
+    const folder = this.live.get(agent.id)?.copy.path;
+    const safe = folder && !READS.includes(agent.role) && this.config.approve !== 'ask' && safeStep({ tool, input }, folder, this.sandbox.works);
+    const allowed = (safe && this.approves(safe, request.detail, agent)) || await this.permit(request, agent);
     return JSON.stringify(allowed ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: 'The person refused this. Do not try to do it in another way.' });
   }
 
   // ---- The person --------------------------------------------------------------------
+
+  /** Approve one safe step for the person, if they chose that. Each one is kept in the job. */
+  approves(title, detail, agent) {
+    if (this.config.approve === 'ask' || this.state.approved.length >= MOST_STEPS) return false;
+    this.state.approved.push({ at: Date.now(), agent: agent?.name ?? null, title, detail: clip(detail, 1000) });
+    this.log('permission', { agent: agent?.name, title, detail, allowed: true, byRule: true });
+    this.changed();
+    return true;
+  }
 
   /** Ask for permission. True only when the person said yes. */
   async permit(request, agent) {

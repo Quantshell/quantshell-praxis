@@ -21,10 +21,12 @@ export const DEFAULTS = {
   browser: false, // let agents use a separate, empty browser; install it with "quantshell-praxis browser"
   screen: false, // let agents ask to use apps on your own screen; install it with "quantshell-praxis screen"
   notify: true, // a notice from the system when an agent needs you and you are not at the page
+  approve: 'ask', // what Praxis approves for you: 'ask' nothing, 'safe' small steps, or 'good' also results that pass every rule
   services: {}, // AI services that the person chose to use, for example { "claude": true }; the others are asked nothing
   inherit: false, // let agents use your own settings, skills, hooks and connectors
 };
 
+const APPROVE = ['ask', 'safe', 'good'];
 const LIMITS = { agents: [1, 6], minutesPerAgent: [1, 240], minutesPerJob: [1, 720], costLimit: [0.1, 1000], tokenLimit: [10_000, 1e9] };
 
 export function stateRoot() {
@@ -67,6 +69,7 @@ export function loadConfig(options = {}) {
     if (!Number.isFinite(value) || value < min || value > max) throw new Error(`${name} must be from ${min} to ${max}`);
     config[name] = value;
   }
+  if (!APPROVE.includes(config.approve)) throw new Error(`approve must be ${APPROVE.join(', ')}`);
   config.agents = Math.round(config.agents);
   return config;
 }
@@ -92,11 +95,11 @@ export function checkThinking(value) {
   return { lead, workers: Object.fromEntries(Object.entries(value?.workers ?? {}).filter(([id]) => /^[a-z]{1,20}$/.test(id)).map(([id, item]) => [id, one(item)])) };
 }
 
-/** Change one group of settings in the file, and keep the others. */
+/** Change one setting in the file, or a part of a group of settings, and keep the others. */
 export function saveSetting(group, changes) {
   const file = join(stateRoot(), 'config.json');
   const settings = readJson(file);
-  settings[group] = { ...settings[group], ...changes };
+  settings[group] = changes && typeof changes === 'object' ? { ...settings[group], ...changes } : changes;
   mkdirSync(stateRoot(), { recursive: true, mode: 0o700 });
   writeFileSync(`${file}.new`, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
   renameSync(`${file}.new`, file);

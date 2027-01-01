@@ -1,5 +1,26 @@
 # Changes
 
+## 0.8.0-preview.22
+
+**Praxis can approve for you, if you want.** Choose it at the top of the page, or with `--approve`. At first it asks you about everything, as before.
+
+- **Approve safe steps:** it starts plans, lets Claude delete files inside an agent's own copy, and lets it search the web.
+- **Approve good results too:** it also merges a result when the tests pass, no agent has a concern, and the change is small and touches no settings, packages, existing tests or secrets. You can take it back on the repository page.
+- Everything else still asks you, and Praxis never pushes. Each job lists what was approved, and says why a result waits for you. The [guide](docs/guide.md#let-praxis-approve-for-you) has every rule.
+
+Two more modules are ready to add:
+
+- **Private details** finds keys, passwords, email addresses and home folders in changed files before you share them.
+- **Smart contracts** has twelve review angles for code that holds money on a blockchain.
+
+Also in this version:
+
+- The button that starts a review is in the first part of the form. Models and limits are under **More options**.
+- Angles from each module you add stand together, and one press chooses them all.
+- The form suggests how many parts suit your project. This did not work before.
+- It lists only the AI services that you chose to use.
+- The title no longer gets lost on a narrow screen.
+
 ## 0.8.0-preview.21
 
 **About your AI services.** Up to preview 20, Praxis asked an installed Claude Code or Codex for your sign-in state and allowance when it opened, before you chose a service. It also left the makers' own usage reporting on. Praxis itself collected nothing.

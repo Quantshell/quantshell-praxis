@@ -36,6 +36,7 @@ This works for code that you have not committed yet, too: the fix comes back as 
 - **See what every agent does.** Your project is a hive: each comb is a branch, each cell is a file, and each bee is an agent. When a bee moves, that agent did something. There is a plain view too.
 - **Use all your AI services together.** Choose a small model for the many reviewers and a stronger one for the report. Your allowance stays in view at the top of the page.
 - **Work with git and GitHub** on one page: changes, history, branches, pull requests and issues. Press **Review it** beside a pull request, and a swarm reads what it changes.
+- **Approve less by hand, if you want.** Let Praxis approve safe steps, or also small results that pass every rule. It is off until you choose it, and it never pushes.
 - **Add modules** with tools, checks and review angles. Each one runs behind a wall, with no network and no access to your home folder.
 - **Give agents a job.** The same agents can also make a change that you describe.
 
@@ -85,9 +86,9 @@ Quantshell Praxis does not read or store your sign-ins.
 
 ## Safety
 
-- Reviewers only read. Agents that fix or build work in copies outside your project folder. Your project changes only when you accept the result.
+- Reviewers only read. Agents that fix or build work in copies outside your project folder. Your project changes only when you accept the result, or when you let Praxis accept small ones that pass its [rules](docs/guide.md#let-praxis-approve-for-you).
 - Commands run in a sandbox that blocks writing outside the copy. A server that an agent starts for the browser runs without it, so read the command before you allow it.
-- Claude asks you before it deletes files or pushes. Codex asks before it leaves its sandbox, but it can delete files inside its own copy without a question. For Grok, Mistral and NVIDIA, their own shell is off. Commands go through the sandbox of Quantshell Praxis, and you are asked before one leaves it.
+- Claude asks you before it deletes files or pushes. You can let Praxis approve deletions inside an agent's own copy. Codex asks before it leaves its sandbox, but it can delete files inside its own copy without a question. For Grok, Mistral and NVIDIA, their own shell is off. Commands go through the sandbox of Quantshell Praxis, and you are asked before one leaves it.
 - **Stop all** (Command or Ctrl and the full stop key, or Ctrl+C in the terminal) stops every agent and command.
 - Limits: 2 workers at a time, 20 minutes for each agent, 90 minutes for each job, and $5 where the program reports a cost. See `quantshell-praxis --help`.
 - Logs, copies and notes are in `~/.quantshell-praxis`. Known kinds of keys and passwords are removed from logs.

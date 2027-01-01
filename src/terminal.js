@@ -38,6 +38,7 @@ export function follow(app, { yes = false, interactive = process.stdin.isTTY } =
     conflict: ({ task, files }) => line('', amber(`"${task}" conflicts in ${files.join(', ')}. The lead settles it.`)),
     combined: ({ task }) => line('', `Combined: ${task}`),
     tests: ({ passed }) => line('', passed ? mint('Tests pass') : red('Tests fail')),
+    permission: ({ agent, title, detail, byRule }) => byRule && line(agent, dim(`Approved for you: ${title}. ${oneLine(detail ?? '', 200)}`)),
     'task failed': ({ task, text }) => line('', red(`Not done: ${task}. ${oneLine(text, 300)}`)),
   };
   app.on('event', (event) => show[event.type]?.(event));
@@ -98,7 +99,8 @@ function printAsk(ask, app) {
     for (const task of ask.plan.tasks) console.log(`  ${mint(task.id)} ${bold(task.title)}${task.after.length ? dim(` after ${task.after.join(', ')}`) : ''}\n${dim(indent(task.detail).replace(/^/gm, '  '))}`);
   }
   if (ask.kind === 'review') {
-    const { review, changes, tests } = app.run.state;
+    const { review, changes, tests, look } = app.run.state;
+    if (look) console.log(dim(`  It needs you, because: ${look}`));
     console.log(indent(review.summary));
     for (const concern of review.concerns) console.log(amber(`  ! ${concern}`));
     if (tests) console.log(`  Tests: ${tests.passed ? mint('pass') : red('fail')} (${tests.command})`);

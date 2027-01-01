@@ -6,7 +6,7 @@ The [README](../README.md) says what Praxis is, how to start it, and what has be
 
 1. Install at least one of these programs and sign in: [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [Grok Build](https://docs.x.ai/build/overview) or [Mistral Vibe](https://github.com/mistralai/mistral-vibe). The start page shows the steps. For NVIDIA's models, see [Use NVIDIA's models](#use-nvidias-models).
 2. Press **Choose a project** and pick a folder. If the folder does not use git, the page offers to set it up.
-3. Choose what to review, and press **Start the review**.
+3. Choose what to review, and press **Start the review**. Models and limits are under **More options**.
 4. In the report, tick what you want to settle, and press **Fix**.
 
 To start from any project in a terminal, run `npm link` once in this folder. Then run `quantshell-praxis` in the project. `quantshell-praxis check` tests the programs and the sandbox.
@@ -49,13 +49,37 @@ On the **Repository** page, open **Pull requests** and press **Review it**. Prax
 
 Under the review form, press **Give agents a job**, describe the change, and press **Make a plan**.
 
-1. The lead reads the project and makes a plan. Nothing starts until you accept it. A fix starts at once, because you have already chosen the findings.
+1. The lead reads the project and makes a plan. Nothing starts until you accept it, unless you let Praxis approve safe steps. A fix starts at once, because you have already chosen the findings.
 2. Each worker gets one task and its own copy of the project.
 3. The copies are combined one at a time. The lead settles conflicts.
 4. Your tests run, and the lead checks the whole result.
 5. You see every changed line, in one column or side by side. You can also edit a file there, with the old text beside it. Then you merge it, keep it as a branch, ask for a change, or discard it.
 
 You can send a message to an agent while it works. A stopped job can continue later.
+
+## Let Praxis approve for you
+
+At the top of the page you choose what Praxis may approve. It counts at once, also for jobs that run now, and it stays until you change it. In a terminal, add `--approve ask`, `safe` or `good`.
+
+| Choice | What it does |
+| --- | --- |
+| **Ask me each time** | You answer everything. This is the choice at the start. |
+| **Approve safe steps** | Praxis starts the plan. It lets Claude search the web, and delete files with a plain `rm`, `rmdir` or `unlink` inside an agent's own copy. |
+| **Approve good results too** | Praxis also merges a result into your branch, if it passes every rule below. |
+
+A result is good when all of this is true:
+
+- Your tests ran and passed, every part of the plan is finished, and your goal is reached if you gave one.
+- No agent has a concern, and no module found more than a small thing.
+- It changes at most 20 files and 600 lines, all of them text.
+- It touches no file that can hold a secret, no settings of the project, its packages, its build or its agents, no scripts or database changes, and no line of a test that was there before. New tests are fine.
+- Everything in your project is committed, and your branch got no newer work while the job ran.
+
+If one is not true, the result waits for you and says why. These always ask you: leaving the sandbox, the network, web pages, files outside the copy, servers, your screen, questions from agents, the rest of a megaswarm, and the result of a scheduled job. After 30 steps in one job, Praxis asks again. It never pushes.
+
+The job lists the steps under **Approved for you**. To take back a result, open **Repository**, then the history, and press **Reverse it**.
+
+These rules check facts. They cannot tell whether a change is right, so read what was merged.
 
 ## The hive
 
@@ -81,7 +105,16 @@ Press a cell, a bee or the name of a comb to read more. **View** has three choic
 
 A module adds tools for agents, a check of each result, angles for a swarm review, or a page of its own. It is a small folder, and Praxis itself does not change. Open **Modules**, look at what a module adds and may use, and turn it on. It runs behind a wall: no network, no access to your home folder or keys, and only the copy of the project that it asked for.
 
-**Make a module** opens a separate project with a guide and an example, where your agents can build one. The format is in [modules.md](modules.md), and `modules/loose-ends/` is a working example. **Stress test**, under **Ready to add**, plays back a recorded load test on a honeycomb. In a terminal: `quantshell-praxis modules`.
+**Make a module** opens a separate project with a guide and an example, where your agents can build one. The format is in [modules.md](modules.md), and `modules/loose-ends/` is a working example.
+
+Under **Ready to add**:
+
+- **Private details** finds keys, passwords, email addresses, home folders and private network addresses in changed files. It names the place and never repeats what it found. It can miss one, so look yourself before you publish.
+- **Smart contracts** adds twelve angles for code that holds money on a blockchain. It is a first look, and no replacement for an audit.
+- **Loose ends** finds debug output, skipped tests and unfinished merges.
+- **Stress test** plays back a recorded load test on a honeycomb.
+
+In a terminal: `quantshell-praxis modules`.
 
 ## What agents know, and jobs for later
 

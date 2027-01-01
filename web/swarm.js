@@ -18,6 +18,7 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
 
   const angles = () => all().filter(([title]) => pick.chosen.includes(title)).map(([title, ask]) => ({ title, ask }));
   const SPLITS = ['change', 'commit', 'branch', 'project']; // what can be looked at in parts
+  let moreOpen = false; // the person opened "More options"
   let suits = null; // how many parts suit the project
   const parts = () => (SPLITS.includes(pick.subject) ? pick.parts : 1);
   const agents = () => angles().length * pick.each * parts();
@@ -34,13 +35,13 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
 
   function drawForm(root, draw) {
     const { practice, project, cells, uncommitted } = view();
-    const options = practice ? [] : view().services.filter((item) => item.version && item.signedIn !== false);
+    const options = practice ? [] : view().services.filter((item) => item.version && item.chosen && item.signedIn !== false);
     if (owner !== project) {
       owner = project;
       Object.assign(pick, { subject: practice || !uncommitted ? 'project' : 'change', file: '', services: null, chosen: [...first(pick.set), ...own()] });
       if (practice) Object.assign(pick, { set: 'code', own: [], chosen: first('code'), each: 1, parts: 1, limit: null }); // the script knows only this
       suits = null;
-      if (!practice) call('parts').then((answer) => { suits = answer; draw(); }).catch(() => {});
+      if (!practice) call('parts', {}).then((answer) => { suits = answer; draw(); }).catch(() => {});
     }
     if (wanted) { pick.subject = wanted; wanted = null; }
     // The modules changed, so none of the chosen angles is there now.
@@ -57,6 +58,14 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
         const title = mine.value.trim();
         if (title && !all().some(([name]) => name === title)) set({ own: [...pick.own, [title, '']], chosen: [...pick.chosen, title] });
       };
+      // What the button starts, in one line. The limits are typed below, so this line follows them.
+      const sum = h('p', { className: 'sum' });
+      const tell = () => { sum.textContent = count > MOST_AGENTS ? `${count} agents are too many` : count ? `${plural(count, 'agent')}${pick.check ? ', and a second look at each important finding' : ''}.${practice ? '' : ` They use ${number(limit())} tokens at most${pick.cost ? `, and $${pick.cost} where the service reports a cost` : ''}.`}` : 'Choose at least one angle.'; };
+      tell();
+      const show = (event) => { event.target.closest('details').open = true; }; // the browser can only point at a field that is visible
+      const pills = (list) => list.map(([title, ask, from]) => h('button', { type: 'button', className: 'pill', title: from ? `${ask} (from the module ${from})` : ask, disabled: practice, 'aria-pressed': String(pick.chosen.includes(title)), onclick: () => set({ chosen: pick.chosen.includes(title) ? pick.chosen.filter((item) => item !== title) : [...pick.chosen, title] }) }, title));
+      // The angles of each added module stand together, because there can be many.
+      const groups = [...new Set(all().filter(([, , from]) => from && from !== 'Review angles').map(([, , from]) => from))];
       return h('form', { className: 'swarm', onsubmit: (event) => { event.preventDefault(); start(); } },
         h('section', { className: 'card' },
           h('label', {}, h('h2', {}, 'What to review'), h('select', { onchange: (event) => set({ subject: event.target.value }) }, SUBJECTS.filter(([id]) => !practice || id === 'project').map(([id, name]) => h('option', { value: id, selected: id === pick.subject }, name)))),
@@ -64,36 +73,43 @@ export function swarmPage({ h, part, call, send, banner, plural, face, shown, le
           pick.subject === 'file' && [h('input', { value: pick.file, placeholder: 'src/index.js', 'aria-label': 'File in the project', list: 'swarmfiles', autocomplete: 'off', spellcheck: false, required: true, oninput: (event) => { pick.file = event.target.value; } }), h('datalist', { id: 'swarmfiles' }, (cells?.cells ?? []).filter((cell) => !cell.name.endsWith('/')).map((cell) => h('option', { value: cell.name })))],
           pick.subject === 'text' && h('textarea', { rows: 6, value: pick.text, 'aria-label': 'Text to review', required: true, oninput: (event) => { pick.text = event.target.value; } }),
           pick.subject === 'upload' && h('label', { className: 'upload' }, h('input', { type: 'file', 'aria-label': 'File from my computer', onchange: (event) => read(event.target.files[0], set) }), pick.upload && h('small', {}, pick.upload.file)),
-          !practice && h('label', {}, 'What do you want to know?', h('textarea', { rows: 2, value: pick.question, placeholder: 'You can leave this empty. For example: is this safe to release?', oninput: (event) => { pick.question = event.target.value; } }))),
-        h('section', { className: 'card' },
-          h('div', { className: 'row' }, h('h2', {}, 'Angles'), h('div', { className: 'switch', role: 'group', 'aria-label': 'Kind of review' }, SETS.filter(([id]) => !practice || id === 'code').map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(id === pick.set), onclick: () => set({ set: id, chosen: [...first(id), ...own()] }) }, name)))),
-          h('p', { className: 'muted' }, 'Each agent looks from one angle, alone. It does not see the answers of the others.'),
-          !all().length && h('p', { className: 'warn' }, 'No module that is on has angles for this kind of review. Turn one on under Modules, or write your own.'),
-          h('div', { className: 'row angles' }, all().filter(([title]) => !practice || pick.chosen.includes(title)).map(([title, ask, from]) => h('button', { type: 'button', className: 'pill', title: from ? `${ask} (from the module ${from})` : ask, disabled: practice, 'aria-pressed': String(pick.chosen.includes(title)), onclick: () => set({ chosen: pick.chosen.includes(title) ? pick.chosen.filter((item) => item !== title) : [...pick.chosen, title] }) }, title))),
-          !practice && h('div', { className: 'row' }, mine, h('button', { type: 'button', onclick: add }, 'Add')),
-          !practice && h('label', { className: 'row' }, 'Agents for each angle', h('select', { onchange: (event) => set({ each: Number(event.target.value) }) }, [1, 2, 3].map((n) => h('option', { selected: n === pick.each }, String(n)))), h('small', {}, 'More agents show how sure a finding is.')),
-          !practice && SPLITS.includes(pick.subject) && h('label', { className: 'row' }, 'Look at it in', h('select', { onchange: (event) => set({ parts: Number(event.target.value) }) }, [...new Set([1, 5, 10, 20, 40, 60, suits?.parts ?? 1])].sort((a, b) => a - b).map((n) => h('option', { value: n, selected: n === pick.parts }, n === 1 ? 'one piece' : `${n} parts${n === suits?.parts ? ', suits this project' : ''}`))), h('small', {}, 'With parts, each agent reads less and reads it better. Each part gets every angle.'))),
-        h('section', { className: 'card' },
-          h('h2', {}, count > MOST_AGENTS ? `${count} agents are too many` : plural(count, 'agent')),
+          !practice && h('label', {}, 'What do you want to know?', h('textarea', { rows: 2, value: pick.question, placeholder: 'You can leave this empty. For example: is this safe to release?', oninput: (event) => { pick.question = event.target.value; } })),
           count > MOST_AGENTS && h('p', { className: 'warn' }, `The most is ${MOST_AGENTS}. Choose fewer angles or parts.`),
           count > CROWD && count <= MOST_AGENTS && h('p', {}, `This is a megaswarm. Agents work in teams, and each team has a leader. First ${8} agents run as a trial. Then you see what they used, and you decide whether the rest starts.`),
-          options.length > 1 && h('fieldset', {}, h('legend', {}, 'Small agents run on'), options.map((item) => h('label', { className: 'pick' }, h('input', { type: 'checkbox', checked: pick.services.includes(item.id), onchange: (event) => set({ services: options.map((one) => one.id).filter((id) => (id === item.id ? event.target.checked : pick.services.includes(id))) }) }), item.name))),
+          options.filter((item) => item.caution && pick.services.includes(item.id)).map((item) => h('p', { className: 'warn' }, item.caution)),
           options.filter((item) => pick.services.includes(item.id)).map((item) => {
             const tight = item.allowance?.reduce((low, row) => (left(row) < left(low) ? row : low));
             return h('p', { className: 'muted' }, `${item.name}: ${tight ? `${left(tight)}% of your ${tight.name.toLowerCase()} allowance is left${tight.resetsAt ? `, until ${when(tight.resetsAt)}` : ''}.` : 'Allowance not reported.'}`);
           }),
+          practice && h('p', { className: 'muted' }, 'This is practice. The agents follow a script and use no AI, so you cannot change what they review. In your own project you choose it.'),
+          sum,
+          h('p', { className: 'row' }, h('button', { className: 'main large', disabled: !count || count > MOST_AGENTS || (!practice && !pick.services.length) }, count > CROWD ? 'Start the trial' : 'Start the review'), practice && h('button', { type: 'button', className: 'large', onclick: () => send('crowd', {}).then(begun).catch(() => {}) }, 'Practise with 320 agents'), practice && h('button', { type: 'button', className: 'large', onclick: () => send('crowd', { kind: 'research' }).then(begun).catch(() => {}) }, 'Practise research with 96 agents'))),
+        h('section', { className: 'card' },
+          h('div', { className: 'row' }, h('h2', {}, 'Angles'), h('div', { className: 'switch', role: 'group', 'aria-label': 'Kind of review' }, SETS.filter(([id]) => !practice || id === 'code').map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(id === pick.set), onclick: () => set({ set: id, chosen: [...first(id), ...own()] }) }, name)))),
+          h('p', { className: 'muted' }, 'Each agent looks from one angle, alone. It does not see the answers of the others.'),
+          !all().length && h('p', { className: 'warn' }, 'No module that is on has angles for this kind of review. Turn one on under Modules, or write your own.'),
+          h('div', { className: 'row angles' }, pills(all().filter(([title, , from]) => !groups.includes(from) && (!practice || pick.chosen.includes(title))))),
+          !practice && groups.flatMap((from) => {
+            const list = all().filter((item) => item[2] === from);
+            const every = list.every(([title]) => pick.chosen.includes(title));
+            return [h('div', { className: 'row' }, h('h3', {}, from), list.length > 1 && h('button', { type: 'button', className: 'quiet', onclick: () => set({ chosen: [...pick.chosen.filter((title) => !list.some(([name]) => name === title)), ...(every ? [] : list.map(([title]) => title))] }) }, every ? 'Choose none' : `Choose all ${list.length}`)), h('div', { className: 'row angles' }, pills(list))];
+          }),
+          !practice && h('div', { className: 'row' }, mine, h('button', { type: 'button', onclick: add }, 'Add')),
+          !practice && h('label', { className: 'row' }, 'Agents for each angle', h('select', { onchange: (event) => set({ each: Number(event.target.value) }) }, [1, 2, 3].map((n) => h('option', { selected: n === pick.each }, String(n)))), h('small', {}, 'More agents show how sure a finding is.')),
+          !practice && SPLITS.includes(pick.subject) && h('label', { className: 'row' }, 'Look at it in', h('select', { onchange: (event) => set({ parts: Number(event.target.value) }) }, [...new Set([1, 5, 10, 20, 40, 60, suits?.parts ?? 1])].sort((a, b) => a - b).map((n) => h('option', { value: n, selected: n === pick.parts }, n === 1 ? 'one piece' : `${n} parts${n === suits?.parts ? ', suits this project' : ''}`))), h('small', {}, 'With parts, each agent reads less and reads it better. Each part gets every angle.'))),
+        h('details', { className: 'card', open: moreOpen, ontoggle: (event) => { moreOpen = event.target.open; } },
+          h('summary', {}, 'More options'), h('div', { className: 'inner' },
+          options.length > 1 && h('fieldset', {}, h('legend', {}, 'Small agents run on'), options.map((item) => h('label', { className: 'pick' }, h('input', { type: 'checkbox', checked: pick.services.includes(item.id), onchange: (event) => set({ services: options.map((one) => one.id).filter((id) => (id === item.id ? event.target.checked : pick.services.includes(id))) }) }), item.name))),
           options.filter((item) => pick.services.includes(item.id) || item.id === view().settings.lead).map((item) => h('div', { className: 'model' }, h('span', {}, item.name),
             pick.services.includes(item.id) && modelOf(item, 'small', 'Many agents', item.small ? `${nameOf(item, item.small)}, small` : 'Its usual model', set),
             modelOf(item, 'strong', count > CROWD ? 'Leaders, report and second looks' : 'Report and second looks', 'Its usual model', set))),
           h('label', { className: 'pick' }, h('input', { type: 'checkbox', checked: pick.check, onchange: (event) => set({ check: event.target.checked }) }), 'Give each important finding a second look'),
           h('small', {}, `One more agent opens the place and tries to show that the finding is wrong.${options.length > 1 ? ' It runs on another service if you chose more than one.' : ''} ${MOST_CHECKS} findings at most.`),
-          options.filter((item) => item.caution && pick.services.includes(item.id)).map((item) => h('p', { className: 'warn' }, item.caution)),
           h('div', { className: 'row limits' },
-            h('label', {}, 'Most tokens together', h('input', { type: 'number', min: 20000, max: 100000000, step: 'any', value: limit(), oninput: (event) => { pick.limit = Number(event.target.value) || null; } })),
-            !practice && h('label', {}, 'Highest cost in $, where it is reported', h('input', { type: 'number', min: 0.1, max: 1000, step: 'any', value: pick.cost, oninput: (event) => { pick.cost = Number(event.target.value) || null; } }))),
+            h('label', {}, 'Most tokens together', h('input', { type: 'number', min: 20000, max: 100000000, step: 'any', value: limit(), oninvalid: show, oninput: (event) => { pick.limit = Number(event.target.value) || null; tell(); } })),
+            !practice && h('label', {}, 'Highest cost in $, where it is reported', h('input', { type: 'number', min: 0.1, max: 1000, step: 'any', value: pick.cost, oninvalid: show, oninput: (event) => { pick.cost = Number(event.target.value) || null; tell(); } }))),
           !practice && count > 8 && h('label', { className: 'row' }, 'At the same time', h('select', { onchange: (event) => set({ atOnce: Number(event.target.value) }) }, [4, 8, 16, 32].map((n) => h('option', { selected: n === pick.atOnce }, String(n)))), h('small', {}, 'The others wait. If this computer cannot hold so many, or a service says it is too much, fewer run.')),
-          h('p', { className: 'muted' }, practice ? 'This is practice. The agents follow a script and use no AI, so you cannot change what they review. In your own project you choose it.' : `The agents stop at 80% of the limit, so that ${view().agent.name} can still put the findings together. An answer that is on its way can go a little over it. The services do not say what share of your allowance this is.`),
-          h('p', { className: 'row' }, h('button', { className: 'main large', disabled: !count || count > MOST_AGENTS || (!practice && !pick.services.length) }, count > CROWD ? 'Start the trial' : 'Start the review'), practice && h('button', { type: 'button', className: 'large', onclick: () => send('crowd', {}).then(begun).catch(() => {}) }, 'Practise with 320 agents'), practice && h('button', { type: 'button', className: 'large', onclick: () => send('crowd', { kind: 'research' }).then(begun).catch(() => {}) }, 'Practise research with 96 agents'))));
+          !practice && h('p', { className: 'muted' }, `The agents stop at 80% of the limit, so that ${view().agent.name} can still put the findings together. An answer that is on its way can go a little over it. The services do not say what share of your allowance this is.`))));
     });
   }
 

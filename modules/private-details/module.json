@@ -1,0 +1,19 @@
+{
+  "praxis": 1,
+  "id": "private-details",
+  "name": "Private details",
+  "version": "1.0.0",
+  "description": "Finds keys, passwords, email addresses, home folders and private network addresses in changed files, before you share them. It names the place and never repeats what it found.",
+  "author": "Quantshell",
+  "license": "Apache-2.0",
+  "run": ["node", "main.js"],
+  "uses": { "files": "read" },
+  "adds": {
+    "tools": ["find"],
+    "check": "check",
+    "reviews": [
+      { "for": "code", "title": "Private details", "ask": "What here should not be public? Look for keys, real names, addresses, customer data, internal hosts and paths from somebody's own computer, also in tests, examples, comments and file names. Name the place, and do not repeat the detail itself." },
+      { "for": "document", "title": "Private details", "ask": "What here says more about a person, a customer or a company than the reader needs? Name the place, and do not repeat the detail itself." }
+    ]
+  }
+}

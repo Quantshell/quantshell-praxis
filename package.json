@@ -1,6 +1,6 @@
 {
   "name": "quantshell-praxis",
-  "version": "0.8.0-preview.21",
+  "version": "0.8.0-preview.22",
   "description": "Code review by swarm. Many small AI agents review your code, each alone and from its own angle. You choose what they fix, and you approve each fix.",
   "license": "Apache-2.0",
   "private": true,
@@ -8,5 +8,5 @@
   "bin": { "quantshell-praxis": "bin/quantshell-praxis.js" },
   "files": ["Quantshell Praxis.command", "bin", "src", "web", "modules", "art", "practice", "docs", "LICENSE", "NOTICE", "THIRD_PARTY.md", "ART-LICENSE.md", "CHANGELOG.md", "README.md"],
   "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test test/*.test.js" }
+  "scripts": { "test": "node --test test/*.test.js modules/*/*.test.js" }
 }

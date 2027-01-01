@@ -674,6 +674,16 @@ $('viewas').addEventListener('change', (event) => {
   draw();
 });
 
+const APPROVAL = {
+  ask: 'Praxis asks you about every plan, permission and result.',
+  safe: 'Praxis now starts plans, lets agents delete files in their own copies and searches the web without asking. You still decide on everything else, and on each result.',
+  good: 'Praxis now also merges a result into your branch without asking, if the tests pass, nobody has a concern, and it is small and touches no settings, packages or secrets. It never pushes.',
+};
+$('approves').addEventListener('change', (event) => {
+  const level = event.target.value;
+  send('approve', { level }).then(() => { notice = APPROVAL[level]; draw(); setTimeout(() => { if (notice === APPROVAL[level]) { notice = ''; draw(); } }, 15_000); }).catch(() => { event.target.value = view.settings.approve; });
+});
+
 const page = document.documentElement.dataset;
 $('lookas').lastElementChild.value = page.look;
 $('lookas').addEventListener('change', (event) => {
@@ -770,7 +780,8 @@ function drawWork(run) {
   drawAsks(run);
   drawResult(run);
   drawWorkers(run);
-  part($('lists'), [run.todos, run.messages, view.agent.name], () => [
+  part($('lists'), [run.todos, run.messages, run.approved, view.agent.name], () => [
+    run.approved?.length ? h('section', {}, h('h2', {}, 'Approved for you'), h('ul', { className: 'approved' }, run.approved.map((step) => h('li', {}, h('strong', {}, step.title), step.detail && step.title !== 'Start the plan' && h('code', {}, step.detail), h('small', {}, step.agent ? shown(step.agent) : shown('lead')))))) : null,
     run.todos.length ? h('section', {}, h('h2', {}, 'To do'), h('ul', { className: 'todos' }, run.todos.map((todo) => h('li', { className: todo.status }, named(todo.text), h('small', {}, shown(todo.by)))))) : null,
     run.messages.length ? h('section', {}, h('h2', {}, 'Messages'), run.messages.slice(-30).map((message) => h('p', {}, h('small', {}, `${shown(message.from)} to ${shown(message.to)}`), named(message.text)))) : null,
   ]);
@@ -893,7 +904,7 @@ function drawResult(run) {
     call('diff').then(({ diff: text }) => { diff = { key, files: splitDiff(text) }; draw(); }).catch((error) => banner(error.message, true));
   }
   const show = run.review && (ask || run.endedAt);
-  part($('result'), show ? [key, run.review, run.tests, run.checks, run.changes, run.phase, ask && diff.files.length, run.gallery] : null, () => show && resultCard(run, ask));
+  part($('result'), show ? [key, run.review, run.tests, run.checks, run.changes, run.phase, run.look, ask && diff.files.length, run.gallery] : null, () => show && resultCard(run, ask));
 }
 
 const narrow = matchMedia('(max-width: 860px)');
@@ -906,6 +917,7 @@ function resultCard(run, ask) {
   const left = leftOf(run);
   return h('form', { className: ask ? 'ask' : 'ask past', onsubmit: (event) => { event.preventDefault(); if (note.value.trim()) answer(ask, { choice: 'change', note: note.value })(event); } },
     h('div', { className: 'asker' }, face('lead', ask ? 'needs you' : 'done', 52), h('div', {}, h('p', { className: ask ? 'warn' : 'muted' }, ask ? `${view.agent.name} checked the work` : 'The result'), h('h2', {}, ask ? run.fix ? 'Use this fix?' : ask.title : CLOSED[run.phase]))),
+    ask && run.look && h('p', { className: 'note' }, `Praxis did not accept this by itself. ${run.look}`),
     h('p', {}, named(review.summary)),
     run.goal && h('p', { className: run.goal.met ? 'good' : 'note' }, h('strong', {}, run.goal.met ? 'Your goal is reached. ' : run.goal.met === false ? 'Your goal is not reached. ' : 'Your goal was not checked. '), named(run.goal.why ?? ''), h('small', {}, ` It is done when: ${run.goal.text}`)),
     run.fix && h('details', { className: 'chosen' }, h('summary', {}, `You chose ${plural(run.fix.items.length, 'finding')}`), h('ul', {}, run.fix.items.map((item) => h('li', {}, item.title, item.where && h('code', {}, item.where))))),
@@ -1176,6 +1188,9 @@ function draw() {
   $('repo').hidden = !inRepo;
   $('floor').hidden = Boolean(place);
   $('viewas').hidden = Boolean(place);
+  $('approves').hidden = !view.project || Boolean(place);
+  $('approves').dataset.level = view.settings.approve;
+  if (document.activeElement !== $('approves').lastElementChild) $('approves').lastElementChild.value = view.settings.approve;
   document.body.toggleAttribute('data-practice', view.practice);
   document.body.toggleAttribute('data-swarm', run?.kind === 'swarm' && !before);
   document.body.dataset.page = place ?? (!view.project ? 'welcome' : before ? 'home' : 'work');

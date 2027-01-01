@@ -172,7 +172,16 @@ test('the workshop has a guide and an example, and offers what is made there', {
   assert.ok(readdirSync(join(folder, 'example')).includes('module.example.json'));
   mkdirSync(join(folder, 'mine'));
   cpSync(make({ id: 'mine' }), join(folder, 'mine'), { recursive: true });
-  assert.deepEqual(new Modules().offered().map((item) => item.id), ['mine', 'stress-test']); // the other example is on already
+  assert.deepEqual(new Modules().offered().map((item) => item.id), ['mine', 'private-details', 'smart-contracts', 'stress-test']); // the other example is on already
   await makeWorkshop();
   assert.ok(existsSync(join(folder, 'mine')));
+});
+
+test('the modules that are ready to add work behind the wall', { timeout: 60_000 }, async () => {
+  const details = readModule(new URL('../modules/private-details/', import.meta.url).pathname);
+  const copy = project({ 'src/a.js': `const at = "/Us${'ers'}/maria/x";\n`, 'src/b.js': 'fine();\n' });
+  const found = await runCheck(details, copy, ['src/a.js', 'src/b.js', 'gone.js']);
+  assert.deepEqual([found.failed, found.ok, found.items], [undefined, false, [{ title: 'Home folder of a person', where: 'src/a.js:1', level: 'medium' }]]);
+  assert.equal((await runCheck(details, copy, ['src/b.js'])).ok, true);
+  assert.equal(readModule(new URL('../modules/smart-contracts/', import.meta.url).pathname).adds.reviews.length, 12);
 });
