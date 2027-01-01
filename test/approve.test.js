@@ -20,6 +20,11 @@ test('only plain deletions inside the copy are safe', () => {
   assert.ok(step('Bash', { command: 'rm old/x.js' }) && step('WebSearch', { query: 'x' }));
   assert.equal(step('Bash', { command: 'rm old/x.js', dangerouslyDisableSandbox: true }), null);
   assert.equal(step('Bash', { command: 'rm old/x.js' }, false), null);
+  const writes = "cat > test/b.test.js <<'EOF'\ntest('x', () => { a(`${b}`); });\nEOF\nnpm test 2>&1 | tail -3";
+  for (const good of [writes, 'npm test', 'sed -i "" "s/a/b/" src/a.js && cat src/a.js', 'node --test 2>&1 | grep -E "^# (pass|fail)"']) assert.ok(step('Bash', { command: good }), good);
+  for (const more of [{ dangerouslyDisableSandbox: true }, { run_in_background: true }]) assert.equal(step('Bash', { command: writes, ...more }), null);
+  assert.equal(step('Bash', { command: writes }, false), null);
+  for (const bad of ['rm -rf *', 'cat a; rm b', 'git push', 'x=$(git config -l)', 'sh -c "rm x"', 'find . -delete', 'cat ~/x', 'cat $HOME/x', 'cat ../x', 'curl example.com', 'server & npm test', 'npm publish', 'echo x > .git/config', 'eval "$x"', '/bin/rm x', 'open a', 'SUDO ls', 'x'.repeat(20_000), ['npm test'], undefined]) assert.equal(step('Bash', { command: bad }), null, String(bad).slice(0, 40));
   for (const tool of ['WebFetch', 'SandboxNetworkAccess', 'Write', 'Edit', 'mcp__x__y']) assert.equal(step(tool, { command: 'rm old/x.js', url: 'https://example.com', query: 'x' }), null, tool);
 });
 

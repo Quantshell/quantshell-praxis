@@ -206,7 +206,7 @@ function drawAllowance() {
   part($('services'), [view.services, minute], () => [
     h('h2', {}, 'Your AI services'),
     ...view.services.map((item) => h('section', {},
-      h('h3', {}, item.name, h('span', { className: item.signedIn === false ? 'warn' : item.version && item.chosen ? 'good' : 'muted' }, item.signedIn === false ? 'Not signed in' : item.version && !item.chosen ? 'Not in use' : item.version ? (item.key ? 'API key' : item.allowance ? 'Connected' : 'Installed') : item.missing === 'key' ? 'Needs a key' : 'Not installed')),
+      h('h3', {}, item.name, h('span', { className: item.signedIn === false ? 'warn' : item.version && item.chosen ? 'good' : 'muted' }, item.signedIn === false ? 'Not signed in' : item.version && !item.chosen ? 'Not in use' : item.version ? (item.key ? 'API key' : item.allowance ? 'Connected' : 'Installed') : item.missing === 'key' ? 'Needs a key' : item.unfit ? 'This version does not work here' : 'Not installed')),
       item.limited && h('p', { className: 'warn' }, item.limited.resetsAt ? `The limit is reached until ${when(item.limited.resetsAt)}.` : 'The limit is reached.'),
       ...(item.allowance ?? []).map((row) => h('div', { className: `limit${left(row) <= 20 ? ' low' : ''}` },
         h('span', {}, row.name), h('meter', { min: 0, max: 100, value: left(row), 'aria-label': `${item.name}, ${row.name}, left` }),
@@ -215,7 +215,8 @@ function drawAllowance() {
       item.version && !item.chosen && useIt(item),
       item.version && item.chosen && !item.allowance && item.signedIn !== false ? h('p', { className: 'muted' }, item.id === 'nvidia' ? 'NVIDIA does not report an allowance for its keys.' : item.key ? 'A key is paid by use, so it has no allowance.' : !item.reports ? `${item.name} does not report its allowance to other programs. See it in ${item.name} itself.` : item.checkedAt ? 'It did not report an allowance now.' : 'Checking the allowance.') : null,
       item.used && h('p', { className: 'muted' }, `This job used ${count(item.used.tokens)} tokens${item.used.cost === null ? '' : `, $${item.used.cost.toFixed(2)} at API prices`}.`),
-      !item.version && h('details', {}, h('summary', {}, 'Connect'), steps(item)),
+      item.unfit && h('p', { className: 'muted' }, item.unfit),
+      !item.version && !item.unfit && h('details', {}, h('summary', {}, 'Connect'), steps(item)),
       item.version && item.chosen && h('button', { type: 'button', className: 'quiet', onclick: () => send('use', { id: item.id, on: false }).catch(() => {}) }, `Stop using ${item.name}`),
       item.version && item.chosen && !item.key ? h('details', {}, h('summary', {}, 'Use an API key instead'), h('p', { className: 'muted' }, 'Run this in a terminal. Your system keeps the key.'), command(`${view.command} key ${item.id}`)) : null)),
     h('button', { className: 'pill', onclick: () => send('refresh', {}) }, 'Check again'),
@@ -233,17 +234,17 @@ const INSTALL = {
   claude: ['curl -fsSL https://claude.ai/install.sh | bash', 'claude auth login'], codex: ['curl -fsSL https://chatgpt.com/codex/install.sh | sh', 'codex login'],
   grok: ['curl -fsSL https://x.ai/cli/unified/install.sh | bash', 'grok'], mistral: [VIBE, 'vibe'], nvidia: [VIBE],
 };
-const steps = (item) => h('ol', { className: 'howto' },
+const steps = (item) => item.unfit ? h('p', { className: 'note' }, item.unfit) : h('ol', { className: 'howto' },
   item.missing === 'program' && h('li', {}, item.id === 'nvidia' ? 'Install Mistral Vibe, which runs the models' : 'Install it in a terminal', command(INSTALL[item.id][0])),
   item.id === 'nvidia'
     ? h('li', {}, h('span', {}, 'Get a key from ', h('a', { href: 'https://build.nvidia.com', target: '_blank', rel: 'noreferrer' }, 'build.nvidia.com'), ', then save it'), command(`${view.command} key nvidia`), h('p', { className: 'muted' }, item.caution))
     : h('li', {}, item.id === 'claude' || item.id === 'codex' ? 'Sign in' : 'Open it once and sign in', command(INSTALL[item.id][1])));
 
 const NEEDS = {
-  claude: 'A paid Claude plan or a Console account. The free plan does not include Claude Code.',
+  claude: 'An Anthropic API key, which is the clearer route, or a paid Claude plan. The free plan does not include Claude Code.',
   codex: 'A paid ChatGPT plan, or an OpenAI API key.',
   grok: 'An xAI account that can use Grok Build, or an API key.',
-  mistral: 'A Mistral account, or an API key.',
+  mistral: 'A Mistral API key. The terms of Mistral\'s personal plans do not clearly allow this.',
   nvidia: 'An NVIDIA account with a free key.',
 };
 let picked = null; // the service that the person chose to connect
@@ -767,7 +768,8 @@ function drawWork(run) {
     h('div', { className: 'progress' }, h('ol', { className: 'steps' }, STEPS.map(([title], index) => [run.fix && title === 'Build' ? 'Fix' : title]).map(([name], index) => h('li', { className: run.endedAt ? (['accepted', 'partly', 'kept'].includes(run.phase) ? 'past' : '') : index === step ? 'now' : index < step ? 'past' : '', 'aria-current': !run.endedAt && index === step ? 'step' : null }, name))),
       h('span', {}, run.endedAt ? CLOSED[run.phase] : doing(run))),
   ]);
-  part($('after'), [run.phase, run.note, run.endedAt, Object.keys(run.copies).length], () => [
+  part($('after'), [run.phase, run.note, run.unsaved, run.endedAt, Object.keys(run.copies).length], () => [
+    run.unsaved && h('p', { className: 'note bad' }, `This job could not be saved (${run.unsaved}). The agents go on, and Praxis tries again. Is the disk full?`),
     run.note && h('p', { className: run.phase === 'failed' ? 'note bad' : run.phase === 'accepted' || (run.phase === 'kept' && !leftOf(run)) ? 'good' : 'note' }, run.note),
     run.endedAt && h('p', { className: 'row' },
       view.practice && ownProject(),

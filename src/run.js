@@ -88,7 +88,9 @@ export class Run extends EventEmitter {
     const file = join(projectState(project), 'runs', id, 'run.json');
     if (!/^[\w-]+$/.test(id) || !existsSync(file)) throw new Error(`There is no job ${id} in this project.`);
     // Jobs from before the folder was renamed hold its old path.
-    const state = JSON.parse(readFileSync(file, 'utf8').replaceAll(`"${OLD_ROOT}/`, `"${stateRoot()}/`));
+    let state;
+    try { state = JSON.parse(readFileSync(file, 'utf8').replaceAll(`"${OLD_ROOT}/`, `"${stateRoot()}/`)); }
+    catch { throw new Error(`The record of this job is damaged, so it cannot be opened. Its branches are safe in your repository. The file is ${file}`); }
     const run = new this({ project, job: state.job, config, lead: state.lead, workers: state.workers, practice: state.practice });
     run.looked = Boolean(state.review); // a result that waited for the person still waits
     run.state = { joined: [], approved: [], ...state, asks: [], screen: null, note: null, endedAt: null, interrupted: false };
@@ -102,7 +104,15 @@ export class Run extends EventEmitter {
 
   changed() {
     this.emit('change');
-    this.saveSoon ??= setTimeout(() => { this.saveSoon = null; this.save(); }, this.saveEvery ?? 300);
+    this.saveSoon ??= setTimeout(() => {
+      this.saveSoon = null;
+      try { this.save(); this.state.unsaved = null; } catch (error) { // for example a full disk: the agents go on, and the next try can work
+        const first = !this.state.unsaved;
+        this.state.unsaved = oneLine(error.message, 200);
+        if (first) this.emit('change');
+        this.saveSoon = setTimeout(() => { this.saveSoon = null; this.changed(); }, 5000);
+      }
+    }, this.saveEvery ?? 300);
   }
 
   save() {
@@ -757,10 +767,16 @@ export class Run extends EventEmitter {
         this.heard(live, { type: 'note', text: `The module ${module.name} did not start: ${error.message}` });
         return [];
       }
-      for (const { name, own } of running.tools) live.modules.set(name, { running, own });
-      return running.tools.map(({ own, ...tool }) => tool);
+      return [running];
     }));
-    return started.flat();
+    // Two modules can make the same full name. The first one keeps it, and the built-in modules are first.
+    return started.flat().flatMap((running) => {
+      const free = running.tools.filter(({ name }) => !live.modules.has(name));
+      for (const { name, own } of free) live.modules.set(name, { running, own });
+      if (free.length < running.tools.length) this.heard(live, { type: 'note', text: `The module ${running.module.name} has a tool with the same name as one of another module, so that tool is left out.` });
+      if (!free.length) running.stop();
+      return free.map(({ own, ...tool }) => tool);
+    });
   }
 
   closeTools(live) {

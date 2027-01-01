@@ -58,14 +58,14 @@ const above = (...paths) => {
 
 /**
  * The wall on macOS. It refuses everything, and then allows only what Node needs to run one
- * module. The only program that can start is this Node, and it cannot start another one.
+ * module. The only program that can start is this Node.
  */
-export function macModuleProfile({ home, node, runner, temp, copy, write }) {
+export function macModuleProfile({ home, node, temp, copy, write }) {
   const git = copy && join(copy, '.git');
   const each = (kind, paths) => paths.map((path) => `(${kind} ${quote(path)})`).join(' ');
   const libraries = ['/usr/lib', '/usr/share/icu', '/usr/share/zoneinfo', '/System/Library', '/System/Volumes/Preboot/Cryptexes', '/System/Cryptexes', '/private/var/db/dyld', '/private/var/db/timezone',
     ...['/opt/homebrew', '/usr/local'].flatMap((place) => ['Cellar', 'opt', 'lib'].map((name) => `${place}/${name}`))]; // Node from Homebrew keeps its libraries there
-  const mine = [home, runner, temp, ...(copy ? [copy] : [])];
+  const mine = [home, node, join(dirname(dirname(node)), 'lib'), temp, ...(copy ? [copy] : [])];
   return `(version 1)
 (deny default)
 (allow process-exec (literal ${quote(node)}))
@@ -81,11 +81,11 @@ ${git && write ? `(deny file-write* (literal ${quote(git)}) (subpath ${quote(git
 `;
 }
 
-function linuxModuleArgs({ home, runner, temp, copy, write }) {
+function linuxModuleArgs({ home, node, temp, copy, write }) {
   const git = copy && join(copy, '.git');
   return [
     '--ro-bind', '/usr', '/usr', ...['/bin', '/sbin', '/lib', '/lib64', '/etc/ld.so.cache', '/etc/alternatives'].flatMap((path) => ['--ro-bind-try', path, path]),
-    '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--ro-bind', runner, runner, '--ro-bind', home, home, '--bind', temp, temp,
+    '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', ...(node.startsWith('/usr/') ? [] : ['--ro-bind', node, node, '--ro-bind-try', join(dirname(dirname(node)), 'lib'), join(dirname(dirname(node)), 'lib')]), '--ro-bind', home, home, '--bind', temp, temp,
     ...(copy ? [write ? '--bind' : '--ro-bind', copy, copy, ...(write && existsSync(git) ? ['--ro-bind', git, git] : [])] : []),
     '--remount-ro', '/tmp', '--remount-ro', '/', // otherwise a write elsewhere would seem to work, and be lost
     '--unshare-all', '--die-with-parent', '--new-session', '--chdir', copy ?? temp,
@@ -103,7 +103,8 @@ export function startModule([, main, ...words], { home, copy = null, write = fal
   // Node looks for this file in every folder above, too. Those are behind the wall, so one must be here.
   if (!existsSync(join(own, 'package.json'))) writeFileSync(join(own, 'package.json'), '{}');
   const node = realpathSync(process.execPath);
-  const place = { home: own, node, runner: dirname(dirname(node)), temp, copy: copy && realpathSync(copy), write };
+  // Only Node itself and its libraries, not the folder around them: that can be the home folder.
+  const place = { home: own, node, temp, copy: copy && realpathSync(copy), write };
   const program = [node, join(own, main), ...words];
   const [file, args] = platform() === 'darwin'
     ? ['/usr/bin/sandbox-exec', ['-p', macModuleProfile(place), ...program]]

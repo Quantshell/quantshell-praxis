@@ -25,15 +25,26 @@ const OFF = Object.fromEntries([
   'GROK_SUBAGENTS', 'GROK_MEMORY', 'GROK_GOAL',
 ].map((name) => [name, '0']));
 
+// Version 2 gives an agent its shell, write and delete tools even when the agent file leaves them out. An agent
+// that must only read could then change things, so Praxis does not start that version.
+const NEW = 2;
+let unfit = null;
+export const unfitFor = (version) => (Number.parseInt(version, 10) >= NEW ? `Praxis cannot use Grok Build ${version} yet. This version does not keep to the tools that Praxis allows, so an agent that should only read could change files.` : null);
+
 export const grok = {
   id: 'grok',
   name: 'Grok',
   signIn: 'Install Grok Build, then run "grok" once and sign in.',
   efforts: ['low', 'medium', 'high'], // for its reasoning models
   // Another program is also called grok, so look at the way that it says its version.
-  find: () => findProgram('grok', /^grok \d/),
+  async find() {
+    const found = await findProgram('grok', /^grok \d/);
+    unfit = found && unfitFor(found.version);
+    return found && { ...found, unfit };
+  },
 
   start(spec, emit) {
+    if (unfit) throw new Error(unfit);
     const { XAI_API_KEY: _, ...env } = process.env; // use the signed-in account unless a key was chosen
     const file = profile(spec);
     return startAcp({

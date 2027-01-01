@@ -16,7 +16,7 @@ writeFileSync(join(home, 'package.json'), '{}');
 writeFileSync(join(home, 'main.js'), "require('node:readline'); require('node:crypto').randomBytes(8); setTimeout(() => { require('node:fs').readFileSync('a.txt'); console.log('started'); }, 50);");
 writeFileSync(join(copy, 'a.txt'), 'x');
 const node = realpathSync(process.execPath);
-const profile = macModuleProfile({ home, node, runner: dirname(dirname(node)), temp, copy, write: false });
+const profile = macModuleProfile({ home, node, temp, copy, write: false });
 
 const run = (rules) => {
   const { status, signal, stdout, stderr } = spawnSync('/usr/bin/sandbox-exec', ['-p', `${profile}\n${rules.join('\n')}`, node, join(home, 'main.js')], { cwd: copy, encoding: 'utf8', timeout: 20_000, env: { PATH: '/usr/bin:/bin', HOME: temp, TMPDIR: temp, OPENSSL_CONF: '/dev/null' } });

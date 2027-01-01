@@ -15,7 +15,7 @@ This is version 1 of the format. `modules/loose-ends/` is a complete example.
 
 A module can have 12 angles for each kind of review.
 
-Some parts of Praxis are modules of this format too, in `modules/built-in/`. They are on at the start. To change one, make a module with the same `id`: when you turn it on, it takes the place of the built-in one, and **Remove** brings that one back.
+Some parts of Praxis are modules of this format too, in `modules/built-in/`. They are on at the start. To change one, make a module with the same `id`: when you turn it on, it takes the place of the built-in one, also while yours is off. **Remove** brings the built-in one back.
 
 ## What a module may use
 
@@ -35,7 +35,7 @@ The operating system holds a module to this. The wall refuses everything, and th
 | change the settings of Praxis, stop its process, or list `/Applications` and `/Users` | refused | not tested yet |
 | see the names at the top of the disk, such as `Users` | refused | it can, but not what is in those folders. macOS starts no program without it |
 | use the clipboard or the keychain | not on Linux | not shown; the rules refuse the programs and services for it |
-| start another program | it starts behind the same wall | not tested yet; the rules refuse it |
+| start another program | it starts behind the same wall | refused |
 
 A module has no way to approve anything or to change a limit: those are in Praxis, which it cannot reach. If the wall does not work on a computer, modules with a program do not start there.
 

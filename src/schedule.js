@@ -39,7 +39,16 @@ function checkWhen({ repeat, time, date, day }) {
 export class Schedule {
   constructor(project) { this.file = join(projectState(project), 'schedule.json'); }
 
-  read() { return existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : []; }
+  read() {
+    if (!existsSync(this.file)) return [];
+    try {
+      const list = JSON.parse(readFileSync(this.file, 'utf8'));
+      if (Array.isArray(list)) return list;
+    } catch { /* it is damaged */ }
+    renameSync(this.file, `${this.file}.damaged`); // kept for the person, so that new jobs can be planned
+    console.error(`The schedule could not be read, so it is empty now. The old file is ${this.file}.damaged`);
+    return [];
+  }
 
   write(list) {
     writeFileSync(`${this.file}.new`, JSON.stringify(list, null, 1), { mode: 0o600 });

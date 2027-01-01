@@ -6,7 +6,7 @@ Many small agents read your changes, a branch or the whole project. Each one wor
 
 Praxis runs on your computer, is free and open source, and works with Claude, Codex, Grok, Mistral and NVIDIA's models.
 
-*Status: preview. Run only once with a real AI service, in one small review; see [what has been tested](#what-has-been-tested).*
+*Status: preview. Run only a few times with a real AI service; see [what has been tested](#what-has-been-tested).*
 
 ![A review at work. Each bee is an agent, and each one looks from its own angle](docs/looking.png)
 
@@ -44,7 +44,7 @@ The [guide](docs/guide.md) describes each part. The [list of changes](CHANGELOG.
 
 ## Start it
 
-You need a Mac or Linux computer, git, and [Node](https://nodejs.org) 20 or later. There is nothing else to install and no build step. On Linux, also install [bubblewrap](https://github.com/containers/bubblewrap), for the sandbox.
+You need a Mac or Linux computer, git, and [Node](https://nodejs.org) 20 or later. There is nothing else to install and no build step. On Linux, also install [bubblewrap](https://github.com/containers/bubblewrap), for the sandbox, and `secret-tool` (package `libsecret-tools`) if you want to save an API key. On a Mac without Node, the start file `Quantshell Praxis.command` offers Node in its own folder.
 
 Get the source with `git clone`. Then, in its folder:
 
@@ -60,13 +60,14 @@ On a Mac, `git clone` works better than **Download ZIP**, because macOS blocks s
 
 ## Your accounts and keys
 
-Praxis starts each maker's own program, or uses your API key. It does not read or store your sign-ins. Until you press **Use** for a service, Praxis only looks whether its program is on your computer, and asks it nothing. It also switches off the usage and crash reports that these programs send to their makers. What an agent reads and writes still goes to the service that you chose. Each service has its own rules for tools like this one, so check them for your plan. This was our reading in December 2026:
+Praxis starts each maker's own program, or uses your API key. It does not read or store your sign-ins. Until you press **Use** for a service, Praxis only looks whether its program is on your computer, and asks it nothing. It also switches off the usage and crash reports that these programs send to their makers. What an agent reads and writes still goes to the service that you chose. Each service has its own rules for tools like this one, so check them for your plan. This was our reading on 1 January 2027:
 
 | Service | What to know |
 | --- | --- |
 | Claude | An API key is the clearer route. For Pro and Max plans, read Anthropic's [rules](https://code.claude.com/docs/en/legal-and-compliance). |
 | Codex | OpenAI's [documentation](https://developers.openai.com/codex/app-server) allows local and open-source tools to use a ChatGPT plan, but not commercial or hosted ones. |
-| Grok and Mistral | Both makers document the protocol that Praxis uses. Read the terms of your plan. |
+| Grok | Praxis can't use version 2 of Grok Build yet, because that version does not keep to the tools that Praxis allows. xAI's [guide](https://docs.x.ai/build/cli/headless-scripting) shows other programs how to start Grok Build with your sign-in or a key. Its [policy](https://x.ai/legal/acceptable-use-policy) forbids automated access that it has not authorised. |
+| Mistral | Use an API key. Mistral's [terms for its personal plans](https://legal.mistral.ai/terms/row-consumer-terms) forbid combining them with products that are offered to others, unless Mistral agrees in writing. |
 | NVIDIA | A free trial for tests and evaluation. NVIDIA can keep and use what agents send, so use it for public code only. |
 
 With an API key, a job stops at $5 where the service reports a cost, and at 2 million tokens where it does not. You can change both.
@@ -98,9 +99,11 @@ Quantshell Praxis does not read or store your sign-ins.
 
 | Part | Tested on | Still to do |
 | --- | --- | --- |
-| Reviews | Linux and a Mac, with scripted agents; one small review with Claude on a Mac | Large reviews with real AI, and every other service |
-| Fixes, building, restarts | Linux and a Mac, with scripted agents | Real AI models |
-| Claude Code, Codex, Grok Build, Mistral Vibe | Linux, the real programs with a test server | Real accounts; a Mac |
+| Reviews | Linux and a Mac, with scripted agents; two with Claude on a Mac, one of them of Praxis itself | Megaswarms with real AI, and every other service |
+| Fixes | Linux and a Mac, with scripted agents; one small fix with Claude on a Mac | Large fixes with real AI |
+| Building, restarts | Linux and a Mac, with scripted agents | Real AI models |
+| Claude Code, Codex, Mistral Vibe | Linux and a Mac, the real programs with a test server | Real accounts, except Claude |
+| Grok Build | Version 1 on Linux, with a test server | Version 2, which Praxis refuses for now |
 | Sandbox, and the wall around modules | Linux and a Mac | |
 | Git and GitHub | Real git, and a stand-in for GitHub | A real GitHub account |
 | Screen control | A virtual Linux screen | A Mac |

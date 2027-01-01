@@ -123,7 +123,8 @@ test('Codex with an API key from the keychain', { timeout: 90_000 }, async (cont
 });
 
 test('Grok Build with an API key', { timeout: 90_000 }, async (context) => {
-  if (!await programs.grok.find()) return context.skip('grok is not installed');
+  const found = await programs.grok.find();
+  if (!found || found.unfit) return context.skip(found?.unfit ?? 'grok is not installed');
   return whole('grok', await fakeChat(), newHome(), context, 'test-key-grok-4711');
 });
 

@@ -30,10 +30,17 @@ export function deletesInside(command, folder) {
   });
 }
 
+// Claude runs a command in its sandbox without asking, but it asks when it cannot read the command well, for
+// example one that writes a file from text. The sandbox holds such a command all the same: it can change only
+// the agent's copy, and it has no network. With any of these words in it, the person still decides.
+const PERSON = /\b(rm|rmdir|unlink|shred|git|gh|sudo|su|doas|security|secret-tool|publish|deploy|launchctl|crontab|osascript|open|defaults|kill|killall|pkill|eval|exec|base64|xxd|chmod|chown|ln|nohup|disown|ssh|scp|curl|wget|mkfifo)\b|-delete\b|\.git\b|~\/|\$HOME|\.\.\//i;
+const staysInside = (command) => typeof command === 'string' && command.length < 20_000 && !PERSON.test(command) && !/(^|[^&>])&(?![&>\d])/.test(command);
+
 /** A request from Claude's own tools that needs no person. Gives its name for the list, or null. */
 export function safeStep({ tool, input }, folder, walled) {
   if (tool === 'WebSearch' && typeof input?.query === 'string') return 'Search the web';
   if (tool === 'Bash' && walled && !input?.dangerouslyDisableSandbox && !input?.run_in_background && deletesInside(input?.command, folder)) return 'Delete in its own copy';
+  if (tool === 'Bash' && walled && !input?.dangerouslyDisableSandbox && !input?.run_in_background && staysInside(input?.command)) return 'Run a command in the sandbox';
   return null;
 }
 

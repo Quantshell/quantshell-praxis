@@ -46,13 +46,14 @@ test('the wall: a module sees the project copy and nothing else, and has no netw
     return JSON.stringify({ read: fs.readFileSync('a.txt', 'utf8'), write: can(() => fs.writeFileSync('a.txt', 'changed')), own: can(() => fs.writeFileSync(__dirname + '/x', '')),
       other: can(() => fs.readFileSync(${JSON.stringify(join(other, 'secret.txt'))})), home: can(() => { if (!fs.readdirSync(${JSON.stringify(homedir())}).length) throw 0; }), state: can(() => fs.readFileSync(${JSON.stringify(join(stateRoot(), 'config.json'))})), git: can(() => fs.writeFileSync('.git/x', '')), outside: can(() => fs.writeFileSync(${JSON.stringify(join(stateRoot(), 'config.json'))}, '{"agents":6}')), top: can(() => { if (!fs.readdirSync('/').some((name) => /^(Users|home)$/.test(name))) throw 0; }), users: can(() => fs.readdirSync('/Users')), apps: can(() => fs.readdirSync('/Applications')), passwords: can(() => fs.readFileSync('/etc/passwd')),
       starts: can(() => require('node:child_process').execFileSync('/bin/echo', ['x'], { stdio: 'pipe' })),
+      again: can(() => require('node:child_process').execFileSync(process.execPath, ['-e', '1'], { stdio: 'pipe' })), beside: can(() => fs.readdirSync(require('node:path').join(process.execPath, '../..'))),
       kill: can(() => process.kill(${process.pid}, 0)), net, http, env: Object.keys(process.env).filter((name) => /KEY|TOKEN/.test(name)).length });`;
   writeFileSync(join(stateRoot(), 'config.json'), '{}');
   const { createServer } = await import('node:http');
   const server = createServer((_, response) => response.end('x'));
-  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  await new Promise((done) => server.listen(0, '127.0.0.1', done)); server.unref();
   const real = code.replace('PORT', server.address().port);
-  const none = { other: false, home: false, state: false, own: false, git: false, outside: false, users: false, apps: false, top: process.platform === 'darwin', passwords: false, kill: false, starts: process.platform !== 'darwin', net: false, http: false, env: 0 };
+  const none = { other: false, home: false, state: false, own: false, git: false, outside: false, users: false, apps: false, top: process.platform === 'darwin', passwords: false, kill: false, again: process.platform !== 'darwin', beside: false, starts: process.platform !== 'darwin', net: false, http: false, env: 0 };
   assert.deepEqual(JSON.parse(await go(make({}, real), copy)), { ...none, read: 'inside', write: false });
   assert.deepEqual(JSON.parse(await go(make({ uses: { files: 'write' } }, real), copy)), { ...none, read: 'inside', write: true });
   assert.equal(readFileSync(join(copy, 'a.txt'), 'utf8'), 'changed');

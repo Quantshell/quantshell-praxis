@@ -64,7 +64,7 @@ At the top of the page you choose what Praxis may approve. It counts at once, al
 | Choice | What it does |
 | --- | --- |
 | **Ask me each time** | You answer everything. This is the choice at the start. |
-| **Approve safe steps** | Praxis starts the plan. It lets Claude search the web, and delete files with a plain `rm`, `rmdir` or `unlink` inside an agent's own copy. |
+| **Approve safe steps** | Praxis starts the plan. It lets Claude search the web, delete files with a plain `rm`, `rmdir` or `unlink` inside an agent's own copy, and run a command that Claude could not read well but the sandbox holds, such as one that writes a file. A command that names git, the network or other programs of the system still asks. |
 | **Approve good results too** | Praxis also merges a result into your branch, if it passes every rule below. |
 
 A result is good when all of this is true:

@@ -14,7 +14,7 @@ export const bold = paint('1');
 
 export function printAllowance(services) {
   for (const service of services) {
-    if (!service.version) { console.log(`  ${service.name.padEnd(8)}${dim(service.needsKey ? `needs a key. Save one with: quantshell-praxis key ${service.id}` : `not installed. ${service.signIn}`)}`); continue; }
+    if (!service.version) { console.log(`  ${service.name.padEnd(8)}${dim(service.needsKey ? `needs a key. Save one with: quantshell-praxis key ${service.id}` : service.unfit ?? `not installed. ${service.signIn}`)}`); continue; }
     if (!service.chosen) { console.log(`  ${service.name.padEnd(8)}${dim(`installed, not in use. To use it: quantshell-praxis use ${service.id}`)}`); continue; }
     if (!service.allowance) { console.log(`  ${service.name.padEnd(8)}${dim(service.key ? 'API key, paid by use, no allowance' : 'allowance not reported')}`); continue; }
     service.allowance.forEach((row, index) => {

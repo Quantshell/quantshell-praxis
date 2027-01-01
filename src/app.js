@@ -89,9 +89,9 @@ export class App extends EventEmitter {
   /** Whether a service can be used now, and what is missing if not. It starts the program only to read its version. */
   async look(program) {
     const key = keySource(program.id, this.config);
-    const version = (await program.find())?.version ?? null;
-    const missing = !version ? 'program' : program.keyOnly && !key ? 'key' : null;
-    return { key, version: missing ? null : version, missing, chosen: isChosen(program.id, this.config) };
+    const { version = null, unfit = null } = await program.find() ?? {};
+    const missing = !version ? 'program' : unfit ? 'fit' : program.keyOnly && !key ? 'key' : null;
+    return { key, version: missing ? null : version, missing, unfit, chosen: isChosen(program.id, this.config) };
   }
 
   problem(error) { this.problems = [...this.problems, { message: error.message, stack: error.stack }].slice(-5); }
@@ -298,7 +298,7 @@ export class App extends EventEmitter {
       Object.assign(service, { signedIn, allowance, checkedAt: Date.now() });
       if (!service.models.length && programs[id].models) service.models = await programs[id].models();
       if (allowance && allowance.every((row) => row.used < 100)) service.limited = null;
-    } finally {
+    } catch { /* the next look tries again */ } finally {
       service.asking = false;
       this.emit('change');
     }
@@ -453,7 +453,7 @@ export class App extends EventEmitter {
       if (!lead) throw new Error(`No AI service is ready. ${Object.values(programs).map((program) => program.signIn).join(' ')}`);
       workers = config.workers?.length ? config.workers : [lead];
       const missing = [lead, ...workers].filter((id) => !this.installed.includes(id));
-      if (missing.length) throw new Error(`${programs[missing[0]]?.name ?? missing[0]} is not ready. ${programs[missing[0]]?.signIn ?? ''} Ready: ${this.installed.join(', ') || 'none'}.`);
+      if (missing.length) throw new Error(`${programs[missing[0]]?.name ?? missing[0]} is not ready. ${this.services.find((item) => item.id === missing[0])?.unfit ?? programs[missing[0]]?.signIn ?? ''} Ready: ${this.installed.join(', ') || 'none'}.`);
     }
     return { lead, workers };
   }

@@ -1,5 +1,17 @@
 # Changes
 
+## 0.8.0-preview.24
+
+Claude repaired real findings in a small project, and then reviewed the whole code of Praxis. This version repairs what both showed.
+
+- `quantshell-praxis modules add` works again. It stopped with an error before its question.
+- Two modules can no longer take each other's tool calls when their tool names are the same.
+- A module sees only Node itself and its libraries. Before, it could read the folder around Node, which on some computers is the home folder.
+- **Approve safe steps** now covers commands that Claude asks about only because it can't read them well, such as one that writes a file. The sandbox still holds them. A command that names git, the network or other programs of the system still asks you.
+- A damaged schedule, a damaged job, a full disk or an AI program that is gone now gives a clear message, and doesn't stop the other jobs.
+- Praxis does not start version 2 of Grok Build. That version gives an agent its shell and write tools even where Praxis leaves them out, so a reviewer could have changed files.
+- The advice on plans and API keys follows the makers' terms of January 2027. For Mistral, use an API key.
+
 ## 0.8.0-preview.23
 
 - What agents write is easier to read. Code, bold text, headings and lists now look like that on the page, in place of their Markdown marks. What an agent asks permission for is still shown exactly as it is.

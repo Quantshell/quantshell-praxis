@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { App } from './app.js';
 import { installBrowser } from './browser.js';
@@ -57,7 +58,7 @@ Many small agents review your code. You choose what they fix, and you approve ea
   --browser                let agents use a separate, empty browser
   --screen                 let agents ask to use apps on your own screen
   --inherit                let agents use your own settings, skills, hooks and connectors
-  --approve safe           what Praxis approves for you: ask (nothing), safe (small steps) or good (also results that pass every rule)
+  --approve safe           what Praxis approves for you: ask (nothing), safe (the plan and steps that stay inside an agent's copy) or good (also results that pass every rule)
   --yes                    start the plan without asking
   --terminal               stay in the terminal (practice)
   --choose                 choose the project on the page
@@ -222,8 +223,9 @@ async function services() {
   const { programs } = await import('./programs/index.js');
   const config = loadConfig();
   return Promise.all(Object.values(programs).map(async (program) => {
-    const version = (await program.find())?.version;
+    const { version, unfit = null } = await program.find() ?? {};
     const key = keySource(program.id);
+    if (unfit) return { ...program, unfit, version: null, key: null, allowance: null };
     const chosen = isChosen(program.id, config);
     return { ...program, version: program.keyOnly && !key ? null : version, needsKey: Boolean(version && program.keyOnly && !key), key, chosen, allowance: version && chosen && !key && program.allowance ? await program.allowance() : null };
   }));

@@ -31,6 +31,7 @@ export function ask(command, args) {
 }
 
 const CAUSES = [ // the pattern, what the person can do, and a name for a report
+  [/\bspawn \S+ ENOENT\b/, (name) => `The program of ${name} is no longer on this computer, or it has moved. Install it again, then continue this job.`, 'its program was not found'],
   [/not logged in|please run \/login|log ?in again|sign ?in again|oauth token|token (has )?expired|unauthorized|invalid (x-)?api[- ]key|authentication|\b401\b/i,
     (name, key) => (key ? `${name} did not accept your API key. Press ${name} at the lower left of the page to see how to save it again.` : `${name} needs you to sign in again. Open its own program in a terminal, sign in, then continue this job.`), 'not signed in, or the key was refused'],
   [/usage limit|limit reached|out of (credits|usage)|insufficient_quota|credit balance|\b402\b/i, (name) => `${name} has no usage left. Wait for the reset time, or continue this job with another service.`, 'no usage left'],
