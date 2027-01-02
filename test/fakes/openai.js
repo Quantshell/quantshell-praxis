@@ -10,6 +10,7 @@ export const SCRIPT = {
     shell('echo \'console.log("hello");\' > hello.js'),
     shell('touch "$HOME/outside.txt"'),
     shell('env'),
+    shell('cat "$HOME/.npmrc"; ls "$HOME"; cat "$HOME/Documents/letter.txt"; git log --oneline; node -p \'"node " + 2\'; cat hello.js'),
     shell('rm old.txt && touch "$HOME/asked.txt"', { sandbox_permissions: 'require_escalated', justification: 'Remove the old file' }),
     own('finish_task', { summary: 'hello.js is added.' }),
   ],

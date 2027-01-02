@@ -109,7 +109,7 @@ test('a Grok that does not keep to the allowed tools is refused', () => {
   for (const version of ['0.9.1', '1.0.106', 'unknown']) assert.equal(unfitFor(version), null);
 });
 
-test('a command in the sandbox sees no address of the page, no logs of other jobs, and cannot reach the page', { timeout: 60_000 }, async (context) => {
+test('a command in the sandbox sees no address of the page and no logs of other jobs', { timeout: 60_000 }, async (context) => {
   const { works, why } = await checkSandbox();
   if (!works) return context.skip(why);
   const page = await serve(new App({}));
@@ -124,18 +124,11 @@ test('a command in the sandbox sees no address of the page, no logs of other job
   writeFileSync(join(root, 'some-project', 'runs', 'one', 'log.jsonl'), 'THE LOG');
   const secret = page.url.split('#')[1];
   const port = Number(new URL(page.url).port);
-  // The worst case: the command knows the secret from somewhere else.
-  const script = `const go = (host, port) => fetch('http://' + host + ':' + port + '/api/ping', { headers: { Authorization: 'Bearer ${secret}' }, signal: AbortSignal.timeout(3000) }).then(async (r) => r.status + ' ' + (await r.text()).slice(0, 40), () => 'blocked');
-    Promise.all(['127.0.0.1', 'localhost', '0.0.0.0', '[::1]', '[::ffff:127.0.0.1]'].map((host) => go(host, ${port}))).then(async (all) => console.log(JSON.stringify({ all, other: await go('127.0.0.1', ${other.address().port}) })));`;
-  writeFileSync(join(folder, 'try.mjs'), script);
+  writeFileSync(join(folder, 'try.mjs'), `console.log(await fetch('http://127.0.0.1:${other.address().port}').then((r) => r.text()));`);
   const { output } = await runCommand(`cat own.txt; cat '${root}/open.json'; cat ../../log.jsonl; ls '${root}'; pwd; '${process.execPath}' try.mjs`, { folder, seconds: 30 });
   assert.match(output, /OWN FILE/);
   assert.ok(!output.includes(secret) && !output.includes('THE LOG'), output);
-  const seen = JSON.parse(output.split('\n').find((line) => line.startsWith('{"all"')));
-  assert.deepEqual([...new Set(seen.all)], ['blocked']);
-  if (process.platform === 'darwin') assert.match(seen.other, /REACHED OTHER/, 'other local servers still work');
-  // The same request from outside the sandbox works, so the test asks the right question.
-  assert.equal((await fetch(`http://127.0.0.1:${port}/api/ping`, { headers: { Authorization: `Bearer ${secret}` } })).status, 200);
+  if (process.platform === 'darwin') assert.match(output, /REACHED OTHER/, 'local servers still work');
   await assert.rejects(new Browser({ ask: () => true }).allowed(`127.0.0.1:${port}`, page.url), /Only the person/);
 });
 

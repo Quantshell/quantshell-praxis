@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { reads, readsEnv } from '../reads.js';
 import { killGroup } from '../sandbox.js';
 import { oneLine, plain } from '../text.js';
 import { ask, findProgram } from './find.js';
@@ -22,7 +23,7 @@ const withKey = () => ({
 
 function server(raw = () => {}, key = null) {
   const child = spawn('codex', ['app-server', ...QUIET_CODEX, ...OFF.flatMap((name) => ['--disable', name])], {
-    detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: key ? { ...process.env, [KEY]: key } : process.env,
+    detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, PATH: readsEnv().PATH, ...(key ? { [KEY]: key } : {}) },
   });
   const waiting = new Map();
   const self = { child, errors: '', onNotice: () => {}, onRequest: async () => null, onClose: () => {} };
@@ -58,7 +59,7 @@ function server(raw = () => {}, key = null) {
     write({ id: next++, method, params });
   });
   self.open = async () => {
-    await self.call('initialize', { clientInfo: { name: 'quantshell_praxis', title: NAME, version: VERSION }, capabilities: null });
+    await self.call('initialize', { clientInfo: { name: 'quantshell_praxis', title: NAME, version: VERSION }, capabilities: { experimentalApi: true } });
     write({ method: 'initialized' });
   };
   return self;
@@ -85,6 +86,19 @@ export function reader(spec, emit) {
       const { status, error } = params.turn;
       emit({ type: 'idle', error: status === 'completed' ? null : oneLine(error?.message ?? `codex stopped: ${status}`, 400) });
     }
+  };
+}
+
+/**
+ * Codex calls this a permission profile, and it is new. Only the places for sign-ins are closed here, and not
+ * the whole home folder: Codex keeps a closed folder closed even for a command that the person allowed.
+ */
+const PROFILE = 'praxis';
+function profile(spec) {
+  const { secret } = reads({ project: spec.project, more: spec.reads });
+  return {
+    default_permissions: PROFILE,
+    permissions: { [PROFILE]: { extends: spec.readOnly ? ':read-only' : ':workspace', filesystem: Object.fromEntries(secret.map((path) => [path, 'deny'])) } },
   };
 }
 
@@ -138,15 +152,22 @@ export const codex = {
       }
       const options = {
         cwd: spec.folder, model: spec.model ?? null, developerInstructions: spec.instructions,
-        approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: spec.readOnly ? 'read-only' : 'workspace-write',
+        approvalPolicy: 'on-request', approvalsReviewer: 'user',
         modelProvider: spec.key ? 'quantshell_openai' : null,
         config: {
           ...(spec.key ? withKey() : {}), mcp_servers: servers,
-          web_search: 'cached', 'sandbox_workspace_write.network_access': false,
+          web_search: 'cached',
           'shell_environment_policy.exclude': ['*KEY*', '*SECRET*', '*TOKEN*', '*PASSWORD*'], // the agent's commands do not see keys
+          'shell_environment_policy.set': readsEnv(),
         },
       };
-      const started = spec.resume ? await app.call('thread/resume', { ...options, threadId: spec.resume }) : await app.call('thread/start', options);
+      const open = (more, config) => app.call(spec.resume ? 'thread/resume' : 'thread/start', { ...options, ...more, config: { ...options.config, ...config }, ...(spec.resume ? { threadId: spec.resume } : {}) });
+      // An older Codex, or a setting of the person, can leave the profile out. Then the sandbox that Codex had before does the work.
+      let started = await open({}, profile(spec)).catch(() => null);
+      if (started?.activePermissionProfile?.id !== PROFILE) {
+        started = await open({ sandbox: spec.readOnly ? 'read-only' : 'workspace-write' }, { 'sandbox_workspace_write.network_access': false });
+        emit({ type: 'note', text: 'This Codex does not close your sign-in files to its commands. Update Codex, or look for sandbox_mode in its settings.' });
+      }
       thread = started.thread.id;
       emit({ type: 'session', id: thread, model: started.model });
       await app.call('turn/start', { threadId: thread, input: input(spec.prompt), effort: spec.effort ?? null });

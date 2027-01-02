@@ -33,6 +33,9 @@ async function whole(program, fake, home, context, key, wait = 0, more = {}) {
   const open = reaches(person);
   if (open) return context.skip(`not safe to run here: ${open}`);
   if (key) await saveKey(program);
+  mkdirSync(join(home, 'Documents'));
+  writeFileSync(join(home, 'Documents/letter.txt'), 'HIDDEN letter');
+  writeFileSync(join(home, '.npmrc'), '; HIDDEN npm\n');
   const app = new App({ config: { lead: program, workers: [program] } });
   const asked = [];
   answering(app, { plan: () => ({ start: true }), permission: (ask) => { asked.push(ask.detail); return { allow: true }; }, review: () => ({ choice: 'accept' }) }, wait);
@@ -48,6 +51,13 @@ async function whole(program, fake, home, context, key, wait = 0, more = {}) {
   assert.deepEqual(app.run.state.changes.map((change) => change.file).sort(), ['hello.js', 'old.txt'], 'nothing else changed');
   assert.equal(asked.length, 1);
   assert.match(asked[0], /rm old\.txt/);
+  if (['claude', 'codex'].includes(program)) {
+    const said = JSON.stringify(fake.requests);
+    assert.doesNotMatch(said, program === 'claude' ? /HIDDEN (letter|npm)/ : /HIDDEN npm/, 'a command reads no sign-in');
+    assert.match(said, /npmrc: Operation not permitted|npmrc: (Permission denied|No such file)/, 'it tried');
+    assert.match(said, /node 2/, 'the tools of the person still work');
+    assert.match(said, /[0-9a-f]{7} first/, 'git still works');
+  }
   if (!key) return;
   assert.ok(fake.requests.every((request) => request.key?.endsWith(key)), 'the key pays for every request');
   assert.ok(JSON.stringify(fake.requests).includes('PATH='), 'the script looked at the environment');

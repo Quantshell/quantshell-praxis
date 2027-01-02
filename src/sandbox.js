@@ -4,28 +4,26 @@
 // sandboxes that Claude and Codex bring with them. Agents of the other services use this one.
 
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, platform } from 'node:os';
+import { cpSync, existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { platform } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { safeEnv } from './redact.js';
 import { stateRoot } from './config.js';
 import { pagePorts } from './instance.js';
+import { reads, readsEnv } from './reads.js';
 import { clip } from './text.js';
-
-const PRIVATE = ['.ssh', '.aws', '.gnupg', '.netrc', '.config/gh', '.config/gcloud', '.docker', '.kube',
-  '.claude', '.claude.json', '.codex', '.grok', '.vibe', 'Library/Keychains'];
 
 const quote = (path) => `"${path.replace(/[\\"]/g, '\\$&')}"`;
 
-/**
- * Our own folder holds the address of the page with its secret, and the logs and copies of other agents.
- * A command sees nothing of it except its own copy, its temporary folder and the Node that runs us.
- */
-const ours = () => { const root = stateRoot(); return existsSync(root) ? realpathSync(root) : root; };
-const ownNode = (root) => { const home = dirname(dirname(realpathSync(process.execPath))); return home.startsWith(`${root}/`) ? [home] : []; };
+const places = (paths) => paths.map((path) => `(subpath ${quote(path)})`).join(' ');
 
-export function macProfile(folder, temp) {
-  const root = ours();
+/**
+ * `may`: what reads() gives.
+ * The rule for the port of our page is only a second wall: macOS 27 does not keep a rule against one port
+ * for every port. The first wall is that a command can read the page's secret nowhere: not in a file,
+ * not in the history of a browser, and not in the words that another program was started with.
+ */
+export function macProfile(folder, temp, may) {
   return `(version 1)
 (allow default)
 (deny network*)
@@ -33,32 +31,36 @@ export function macProfile(folder, temp) {
 (allow network-inbound (local ip "localhost:*"))
 (allow network-outbound (remote ip "localhost:*"))
 ${pagePorts().map((port) => `(deny network-outbound (remote ip "localhost:${port}"))\n`).join('')}(deny file-write*)
-(allow file-write* (subpath ${quote(folder)}) (subpath ${quote(temp)}) (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (subpath "/dev/fd"))
+(allow file-write* ${places([folder, temp])} (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (subpath "/dev/fd"))
 (deny file-write* (literal ${quote(join(folder, '.git'))}) (subpath ${quote(join(folder, '.git'))}))
-(deny file-read* ${PRIVATE.map((name) => `(subpath ${quote(join(homedir(), name))})`).join(' ')})
-(deny file-read* (subpath ${quote(root)}))
-(allow file-read-metadata (subpath ${quote(root)}))
-(allow file-read* ${[folder, temp, ...ownNode(root)].map((path) => `(subpath ${quote(path)})`).join(' ')})
+(deny file-read* ${places(may.closed)} (regex #"^/private/tmp/qsb-"))
+(allow file-read-metadata ${places(may.closed)})
+(allow file-read* ${places([...may.open, folder, temp])})
+${may.secret.length ? `(deny file-read* ${places(may.secret)})` : ''}
+(deny sysctl-read (sysctl-name-prefix "kern.procargs"))
+(deny process-info-pidinfo (target others))
 (deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript") (literal "/bin/launchctl") (literal "/usr/bin/security") (literal "/usr/bin/crontab"))
 `;
 }
 
-function linuxArgs(folder, temp) {
-  const root = ours();
-  const hide = PRIVATE.map((name) => join(homedir(), name)).filter(existsSync);
+export function linuxArgs(folder, temp, may) {
+  const inside = (path) => may.open.some((place) => path.startsWith(`${place}/`));
+  const short = (a, b) => a.length - b.length; // a folder before what is in it
   return [
     '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--tmpfs', '/run',
-    ...(existsSync(root) ? ['--tmpfs', root, ...ownNode(root).flatMap((path) => ['--ro-bind', path, path])] : []),
+    ...[...may.closed].sort(short).flatMap((path) => ['--tmpfs', path]),
+    ...[...may.open].sort(short).flatMap((path) => ['--ro-bind-try', path, path]),
+    ...may.secret.filter(inside).flatMap((path) => (statSync(path).isDirectory() ? ['--tmpfs', path] : ['--ro-bind', '/dev/null', path])),
     '--bind', folder, folder, '--bind', temp, temp,
     ...(existsSync(join(folder, '.git')) ? ['--ro-bind', join(folder, '.git'), join(folder, '.git')] : []),
-    ...hide.flatMap((path) => (path.endsWith('.json') || path.endsWith('.netrc') ? ['--ro-bind', '/dev/null', path] : ['--tmpfs', path])),
     '--unshare-net', '--unshare-pid', '--die-with-parent', '--chdir', folder,
   ];
 }
 
-function wrap(command, folder, temp) {
-  if (platform() === 'darwin') return ['/usr/bin/sandbox-exec', ['-p', macProfile(folder, temp), '/bin/sh', '-c', command]];
-  return ['bwrap', [...linuxArgs(folder, temp), '/bin/sh', '-c', command]];
+function wrap(command, folder, temp, { project, more }) {
+  const may = reads({ project, more });
+  if (platform() !== 'darwin') return ['bwrap', [...linuxArgs(folder, temp, may), '/bin/sh', '-c', command]];
+  return ['/usr/bin/sandbox-exec', ['-p', macProfile(folder, temp, may), '/bin/sh', '-c', command]];
 }
 
 // ---- Modules -----------------------------------------------------------------------
@@ -129,18 +131,21 @@ export function startModule([, main, ...words], { home, copy = null, write = fal
   return child;
 }
 
-/** Run a shell command. `walled: false` is only for a command that the person has approved. */
-export function runCommand(command, { folder, walled = true, seconds = 600, signal, env = {} }) {
+/**
+ * Run a shell command. `walled: false` is only for a command that the person has approved.
+ * `project`: its packages and git data can be read. `more`: folders that the person opened in the settings.
+ */
+export function runCommand(command, { folder, walled = true, seconds = 600, signal, env = {}, project = null, more = [] }) {
   const real = realpathSync(folder);
   const temp = join(realpathSync(stateRoot()), 'tmp', `${process.pid}-${Math.random().toString(36).slice(2, 8)}`);
   mkdirSync(temp, { recursive: true, mode: 0o700 });
-  const [file, args] = walled ? wrap(command, real, temp) : ['/bin/sh', ['-c', command]];
+  const [file, args] = walled ? wrap(command, real, temp, { project, more }) : ['/bin/sh', ['-c', command]];
   return new Promise((done) => {
     let output = '';
     let ended = null;
     const child = spawn(file, args, {
       cwd: real, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...safeEnv(), TMPDIR: temp, npm_config_cache: join(temp, 'npm'), CI: '1', NO_COLOR: '1', ...env },
+      env: { ...safeEnv(), ...(walled ? readsEnv() : {}), TMPDIR: temp, npm_config_cache: join(temp, 'npm'), CI: '1', NO_COLOR: '1', ...env },
     });
     const stop = (why) => { ended ??= why; killGroup(child); };
     const timer = setTimeout(() => stop(`stopped after ${seconds} seconds`), seconds * 1000);

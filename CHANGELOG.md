@@ -1,10 +1,21 @@
 # Changes
 
+## 0.8.0-preview.26
+
+This version finishes the security repair of preview 25. Please update, above all on a Mac.
+
+- **Commands no longer read your home folder.** Before, a command of an agent could read files with sign-ins that Praxis did not know by name, such as `~/.npmrc` and `~/.git-credentials`, and the agent's service could then see them. Now a command sees its own copy, the installed packages and git data of the project, and the folders of languages and their tools. This counts for the sandbox of Praxis and for the one of Claude.
+- For Codex, the places that keep sign-ins, browser data and command history are closed. This needs a Codex with permission profiles. An older one gives a note.
+- Preview 25 hid the address of the page in one place. It could still be in the data of a browser. That is closed too, and on a Mac a command cannot read how other programs were started.
+- **Approve safe steps** now asks you about a command that names a place outside the agent's copy.
+- More names count as files that can hold secrets, such as `auth.json`, `secrets.yml` and `*.token`. Commands get no variables that hold a password, also one inside an address.
+- If your tests need a folder in your home folder, add it to `reads` in the settings. Tests that used packages from the project's own source folder through a link, such as an editable Python install, can now fail. They tested your files and not the agent's.
+
 ## 0.8.0-preview.25
 
 This version repairs two security faults. Please update, above all on a Mac.
 
-- **On a Mac, an agent could approve its own requests.** A command in the sandbox could read the address of the page, which holds its secret, and reach the page. This included the project's tests, which an agent can write. Now a command sees nothing in the folder of Praxis except its own copy, and it cannot reach the page. On Linux, a command could read the address but not reach the page.
+- **On a Mac, an agent could approve its own requests.** A command in the sandbox could read the address of the page, which holds its secret, and reach the page. This included the project's tests, which an agent can write. Now a command sees nothing in the folder of Praxis except its own copy. Preview 26 closes the other ways to the secret. On Linux, a command could read the address but not reach the page.
 - **Reviewers could read committed files that can hold secrets,** such as a committed `.env`, although the README said that they could not. Those files are now left out of their copy and of the difference that they read. An agent that builds still gets committed files as they were committed, but not your newer changes in such a file.
 - The browser of an agent never opens the page of Praxis.
 - The page connects again by itself after an error. Before, it stopped until you loaded it again.

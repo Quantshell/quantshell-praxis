@@ -31,6 +31,6 @@ export function redact(value) {
 /** The environment for a command, without anything that looks like a secret. */
 export function safeEnv(env = process.env) {
   return Object.fromEntries(Object.entries(env).filter(
-    ([name]) => !/(KEY|TOKEN|SECRET|PASSW|CREDENTIAL|AUTH)/i.test(name) && !name.startsWith('GIT_'),
+    ([name, value]) => !/KEY|TOKEN|SECRET|PASS|CREDENTIAL|AUTH|COOKIE|SESSION|(^|_)(PAT|PW|DSN)($|_)/i.test(name) && !name.startsWith('GIT_') && !/:\/\/[^/\s@]*:[^/\s@]+@/.test(value), // the last one is an address with a password in it
   ));
 }

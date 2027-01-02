@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { homedir } from 'node:os';
 import { stateRoot } from '../config.js';
+import { PRIVATE, reads, readsEnv } from '../reads.js';
 import { killGroup } from '../sandbox.js';
 import { oneLine } from '../text.js';
 import { ask, findProgram } from './find.js';
@@ -18,16 +20,18 @@ const SECRETS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH
 
 /** Settings for one agent: a sandbox for commands, and rules for what must ask. */
 export function settings(spec) {
+  const may = reads({ project: spec.project, more: spec.reads });
+  const own = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
   return {
     sandbox: {
       enabled: true,
       autoAllowBashIfSandboxed: true, // commands inside the sandbox run; the rest ask
       credentials: { envVars: SECRETS.map((name) => ({ name, mode: 'deny' })) }, // commands do not see the keys
-      filesystem: { denyWrite: [join(spec.project, '.git')], denyRead: [join(stateRoot(), 'open.json')] }, // the address of the page, with its secret
+      filesystem: { denyWrite: [join(spec.project, '.git')], denyRead: may.closed, allowRead: [...may.open, spec.folder, join(own, 'shell-snapshots')] }, // Claude starts each command from its snapshot of the shell
     },
     permissions: {
       ask: ASK_FIRST.flatMap((command) => [`Bash(${command})`, `Bash(${command} *)`]),
-      deny: ['Read(~/.ssh/**)', 'Read(~/.aws/**)', 'Read(~/.gnupg/**)', 'Read(~/.codex/**)', 'Read(~/.netrc)', `Read(/${join(stateRoot(), 'open.json')})`],
+      deny: [...PRIVATE.filter((name) => !name.startsWith('.claude')).flatMap((name) => [`Read(~/${name})`, `Read(~/${name}/**)`]), `Read(/${join(stateRoot(), 'open.json')})`], // the last one is the address of the page, with its secret
     },
   };
 }
@@ -107,7 +111,7 @@ export const claude = {
     const child = spawn('claude', args(spec), {
       cwd: spec.folder, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
       env: {
-        ...quiet('claude'), ...(spec.key ? { ANTHROPIC_API_KEY: spec.key } : {}),
+        ...quiet('claude'), ...readsEnv(), ...(spec.key ? { ANTHROPIC_API_KEY: spec.key } : {}),
         MCP_TOOL_TIMEOUT: '7200000', // a person can take long to answer
       },
     });

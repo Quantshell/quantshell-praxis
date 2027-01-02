@@ -28,6 +28,7 @@ import { getProgram } from './programs/index.js';
 import * as prompts from './prompts.js';
 import { redact } from './redact.js';
 import { notice, Screen, screenInstalled } from './screen.js';
+import { LINKED } from './reads.js';
 import { checkSandbox, killGroup, runCommand } from './sandbox.js';
 import { clip, oneLine, plain } from './text.js';
 import { fileIn, nameIn, touched } from './places.js';
@@ -37,7 +38,6 @@ import { fileURLToPath } from 'node:url';
 
 const BRIDGE = fileURLToPath(new URL('./bridge.js', import.meta.url));
 const FINISH = { plan: 'submit_plan', work: 'finish_task', review: 'submit_review', goal: 'submit_goal', look: 'submit_findings', merge: 'submit_merge', check: 'submit_check' };
-const LINKED = ['node_modules', '.venv', 'venv'];
 const MOST_BYTES = 40 * 1024 * 1024; // of one picture or recording
 const MAX_CALLS = 400;
 const GOAL_TRIES = 3; // repairs before the person decides
@@ -357,7 +357,7 @@ export class Run extends EventEmitter {
       const yes = await this.permit({ title: 'Run the tests without a sandbox', detail: this.testCommand, reason: `For ${what}. ${why}.` }, agent);
       if (!yes) return null;
     }
-    return runCommand(this.testCommand, { folder, walled: works, signal: this.stopper.signal });
+    return runCommand(this.testCommand, { folder, walled: works, signal: this.stopper.signal, project: this.project, more: this.config.reads });
   }
 
   async leadReview(prompt) {
@@ -653,7 +653,7 @@ export class Run extends EventEmitter {
       };
       if (live.stopper.signal.aborted) { live.end('you stopped it'); return; } // while its tools were being opened
       live.session = program.start({
-        role, readOnly: READS.includes(role), prompt, folder: copy.path, project: this.project, tools: tools.map((tool) => tool.name),
+        role, readOnly: READS.includes(role), prompt, folder: copy.path, project: this.project, reads: this.config.reads, tools: tools.map((tool) => tool.name),
         instructions: prompts.instructions({ name, role, folder: copy.path, notes, own: name === 'lead' ? own : null, given: (this.state.given ?? []).map((file) => `${GIVEN}/${file}`) }),
         model: small ?? chosen?.model ?? this.config.models[programId] ?? (name === 'lead' && own.service === programId ? own.model : null), effort: chosen?.effort ?? null, inherit: this.config.inherit, bridge: [BRIDGE, ...connection.args],
         key,
@@ -1006,7 +1006,7 @@ export class Run extends EventEmitter {
       return 'The person refused this. Do not try to do it in another way.';
     }
     this.heard(live, { type: 'action', text: oneLine(`Running ${command}`) });
-    const result = await runCommand(String(command), { folder: copy.path, walled: !free, signal: stopper.signal });
+    const result = await runCommand(String(command), { folder: copy.path, walled: !free, signal: stopper.signal, project: this.project, more: this.config.reads });
     return `The command ${result.ended ?? `ended with code ${result.code}`}.\n${clip(result.output, 12_000)}`;
   }
 

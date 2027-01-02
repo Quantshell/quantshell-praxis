@@ -59,7 +59,7 @@ async function answer(request, response) {
     const headers = {
       'Content-Type': TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Accept-Ranges': 'bytes',
       'Access-Control-Allow-Origin': '*', // a page without an origin of its own needs it for its modules and fonts
-      'Content-Security-Policy': alone ? ALONE : `sandbox allow-scripts; default-src ${base} 'unsafe-inline' data: blob:; script-src ${base} 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'`,
+      'Content-Security-Policy': alone ? ALONE : `sandbox allow-scripts; default-src ${base} 'unsafe-inline' data: blob:; script-src ${base} 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'; webrtc 'block'`,
     };
     // Safari asks for a recording in parts.
     const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');

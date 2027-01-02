@@ -23,6 +23,7 @@ export const DEFAULTS = {
   notify: true, // a notice from the system when an agent needs you and you are not at the page
   approve: 'ask', // what Praxis approves for you: 'ask' nothing, 'safe' small steps, or 'good' also results that pass every rule
   services: {}, // AI services that the person chose to use, for example { "claude": true }; the others are asked nothing
+  reads: [], // more folders that commands in the sandbox may read, for example ["~/datasets"]
   inherit: false, // let agents use your own settings, skills, hooks and connectors
 };
 
@@ -70,6 +71,7 @@ export function loadConfig(options = {}) {
     config[name] = value;
   }
   if (!APPROVE.includes(config.approve)) throw new Error(`approve must be ${APPROVE.join(', ')}`);
+  if (!Array.isArray(config.reads) || config.reads.some((path) => typeof path !== 'string' || !/^(~\/|\/)./.test(path))) throw new Error('reads must be a list of folders that start with / or ~/');
   config.agents = Math.round(config.agents);
   return config;
 }

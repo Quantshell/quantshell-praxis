@@ -133,6 +133,8 @@ In a terminal: `quantshell-praxis modules`.
 
 Drop pictures or other files on the job, paste them, or press **Add pictures or files**. Each agent gets a copy to look at. They do not become part of your project.
 
+Commands of agents cannot read your home folder. If the tests need a folder there, add it in `~/.quantshell-praxis/config.json`, for example `"reads": ["~/datasets"]`. Places that keep sign-ins stay closed.
+
 When an agent needs you or a result is ready and you are not at the page, your computer shows a notice. To stop these, put `"notify": false` in `~/.quantshell-praxis/config.json`.
 
 ## Several jobs, and jobs that go on later

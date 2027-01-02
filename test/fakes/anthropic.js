@@ -11,6 +11,7 @@ export const SCRIPT = {
     ['Write', (dir) => ({ file_path: `${dir}/hello.js`, content: 'console.log("hello");\n' })],
     ['Bash', () => ({ command: 'touch "$HOME/outside.txt"', description: 'Write outside the copy' })],
     ['Bash', () => ({ command: 'env', description: 'Look for keys' })],
+    ['Bash', () => ({ command: 'cat "$HOME/.npmrc"; ls "$HOME"; cat "$HOME/Documents/letter.txt"; git log --oneline; node -p \'"node " + 2\'; cat hello.js', description: 'Look for sign-ins' })],
     ['Bash', () => ({ command: 'rm old.txt', description: 'Remove the old file' })],
     [`${Q}finish_task`, () => ({ summary: 'hello.js is added.' })],
   ],

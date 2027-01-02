@@ -11,8 +11,8 @@ import { author, changes, currentBranch, diff, git } from './git.js';
 import { credentials } from './github.js';
 import { NAME } from '../web/name.js';
 
-const SECRETS = /(^|\/)(\.env(\..+)?|.*\.(pem|key|p12|pfx)|id_(rsa|ed25519|ecdsa)|\.npmrc|\.netrc|credentials(\.json)?)$/i;
-const EXAMPLE = /\.(example|sample|template)$/i;
+const SECRETS = /(^|\/)(\.env(\..+)?|.*\.(pem|key|p12|pfx)|id_(rsa|ed25519|ecdsa)|\.npmrc|\.netrc|\.git-credentials|\.pgpass|\.pypirc|\.htpasswd|\.dockercfg|credentials(\.(json|toml|ya?ml|xml|csv))?|(auth|secrets?)\.(json|toml|ya?ml)|service[-_]?account[^/]*\.json|.*\.(token|secret|keystore|jks|ppk|kdbx|tfstate|tfvars))$/i;
+const EXAMPLE = /\.(example|sample|template)$|(^|\/)(locales?|i18n|lang(uages)?|translations?|messages)\//i; // a translation can be called auth.json
 /** Can a file with this name hold a key or a password? */
 export const SECRET = (file) => SECRETS.test(file) && !EXAMPLE.test(file);
 const TOO_LARGE = 100 * 1024 * 1024; // GitHub refuses a file that is larger
